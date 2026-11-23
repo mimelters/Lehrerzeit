@@ -24,3 +24,22 @@ String formatClock(Duration d) {
 
 /// Day key (midnight) used to group entries into day sections.
 DateTime dayKey(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// Formats a decimal hours value German-style, e.g. 25.5 → "25,5 h",
+/// 40.0 → "40 h". Trailing ",0" is dropped.
+String formatHours(double hours) {
+  final rounded = (hours * 10).round() / 10;
+  final isWhole = rounded == rounded.roundToDouble();
+  final text = isWhole
+      ? rounded.toStringAsFixed(0)
+      : rounded.toStringAsFixed(1).replaceAll('.', ',');
+  return '$text h';
+}
+
+/// Parses German or English decimal input ("25,5" or "25.5") into hours.
+/// Returns `null` for blank or unparseable input.
+double? parseHours(String raw) {
+  final cleaned = raw.trim().replaceAll(',', '.');
+  if (cleaned.isEmpty) return null;
+  return double.tryParse(cleaned);
+}

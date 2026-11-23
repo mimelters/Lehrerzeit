@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database.dart';
 import '../data/daos/entry_dao.dart';
+import 'settings_viewmodel.dart';
 
 enum ReportPeriod { week, month }
 
@@ -40,6 +41,10 @@ class ReportData {
   final List<CategorySlice> byCategory; // sorted desc
   final List<Bucket> buckets;
 
+  /// Target working time for this period, scaled from the weekly target.
+  /// `null` when no weekly target is configured.
+  final Duration? targetDuration;
+
   const ReportData({
     required this.title,
     required this.total,
@@ -47,10 +52,18 @@ class ReportData {
     required this.avgPerActiveDay,
     required this.byCategory,
     required this.buckets,
+    this.targetDuration,
   });
 
   Duration get delta => total - previousTotal;
   bool get hasData => total > Duration.zero;
+
+  /// Fraction of the target reached (0.0–…); `null` when no target is set.
+  double? get targetFraction {
+    final t = targetDuration;
+    if (t == null || t.inSeconds == 0) return null;
+    return total.inSeconds / t.inSeconds;
+  }
 }
 
 /// Monday 00:00 of the week containing [d].
@@ -86,11 +99,12 @@ class ReportSelectionNotifier extends Notifier<ReportSelection> {
 final reportDataProvider = FutureProvider<ReportData>((ref) async {
   final sel = ref.watch(reportSelectionProvider);
   final dao = ref.watch(dbProvider).entryDao;
+  final targetHours = await ref.watch(weeklyTargetProvider.future);
 
   if (sel.period == ReportPeriod.week) {
-    return _buildWeek(dao, sel.anchor, await _categoryIndex(ref));
+    return _buildWeek(dao, sel.anchor, await _categoryIndex(ref), targetHours);
   }
-  return _buildMonth(dao, sel.anchor, await _categoryIndex(ref));
+  return _buildMonth(dao, sel.anchor, await _categoryIndex(ref), targetHours);
 });
 
 Future<Map<int, Category>> _categoryIndex(Ref ref) async {
@@ -108,6 +122,7 @@ Future<ReportData> _buildWeek(
   EntryDao dao,
   DateTime anchor,
   Map<int, Category> cats,
+  double? targetHours,
 ) async {
   final start = mondayOf(anchor);
   final prevStart = start.subtract(const Duration(days: 7));
@@ -131,6 +146,7 @@ Future<ReportData> _buildWeek(
     avgPerActiveDay: _avgPerActiveDay(current),
     byCategory: _byCategory(current, cats),
     buckets: buckets,
+    targetDuration: _hoursToDuration(targetHours),
   );
 }
 
@@ -138,6 +154,7 @@ Future<ReportData> _buildMonth(
   EntryDao dao,
   DateTime anchor,
   Map<int, Category> cats,
+  double? targetHours,
 ) async {
   final year = anchor.year;
   final month = anchor.month;
@@ -156,6 +173,10 @@ Future<ReportData> _buildMonth(
     return Bucket(label, dayTotal);
   });
 
+  // Monthly target = weekly target scaled by the number of weeks in the month.
+  final monthlyTarget =
+      targetHours == null ? null : targetHours * daysInMonth / 7.0;
+
   return ReportData(
     title: '${_monthNames[month - 1]} $year',
     total: _sum(current),
@@ -163,8 +184,12 @@ Future<ReportData> _buildMonth(
     avgPerActiveDay: _avgPerActiveDay(current),
     byCategory: _byCategory(current, cats),
     buckets: buckets,
+    targetDuration: _hoursToDuration(monthlyTarget),
   );
 }
+
+Duration? _hoursToDuration(double? hours) =>
+    hours == null ? null : Duration(minutes: (hours * 60).round());
 
 Duration _dur(TimeEntry e) => Duration(seconds: e.durationSeconds ?? 0);
 Duration _sum(List<TimeEntry> es) =>

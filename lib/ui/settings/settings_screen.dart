@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/category_icons.dart';
+import '../../core/formatters.dart';
 import '../../data/database.dart';
 import '../../viewmodels/category_viewmodel.dart';
+import '../../viewmodels/settings_viewmodel.dart';
 import 'category_editor_sheet.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -26,6 +28,8 @@ class SettingsScreen extends ConsumerWidget {
         data: (cats) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const _WeeklyTargetTile(),
+            const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
@@ -77,11 +81,114 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+class _WeeklyTargetTile extends ConsumerWidget {
+  const _WeeklyTargetTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final targetAsync = ref.watch(weeklyTargetProvider);
+    final hours = targetAsync.value;
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: scheme.primary.withValues(alpha: 0.15),
+        child: Icon(Icons.timelapse, color: scheme.primary),
+      ),
+      title: const Text('Wochenstunden (Soll)'),
+      subtitle: Text(
+        hours == null
+            ? 'Nicht festgelegt'
+            : '${formatHours(hours)} pro Woche',
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _editWeeklyTarget(context, ref, hours),
+    );
+  }
+
+  Future<void> _editWeeklyTarget(
+    BuildContext context,
+    WidgetRef ref,
+    double? current,
+  ) async {
+    final controller = TextEditingController(
+      text: current == null
+          ? ''
+          : (current == current.roundToDouble()
+              ? current.toStringAsFixed(0)
+              : current.toStringAsFixed(1).replaceAll('.', ',')),
+    );
+
+    final result = await showDialog<double?>(
+      context: context,
+      builder: (ctx) {
+        String? errorText;
+        return StatefulBuilder(
+          builder: (ctx, setState) => AlertDialog(
+            title: const Text('Wochenstunden (Soll)'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Wie viele Stunden sollst du pro Woche arbeiten? '
+                  'Wird in der Auswertung als Soll/Ist-Vergleich genutzt.',
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Stunden pro Woche',
+                    suffixText: 'h',
+                    errorText: errorText,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              if (current != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, -1.0),
+                  child: const Text('Löschen'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, null),
+                child: const Text('Abbrechen'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final parsed = parseHours(controller.text);
+                  if (parsed == null || parsed <= 0 || parsed > 168) {
+                    setState(() => errorText = 'Bitte 1–168 Stunden eingeben');
+                    return;
+                  }
+                  Navigator.pop(ctx, parsed);
+                },
+                child: const Text('Speichern'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (result == null) return; // cancelled
+    // -1 is the sentinel for "clear the target".
+    await ref
+        .read(weeklyTargetProvider.notifier)
+        .setHours(result < 0 ? null : result);
+  }
+}
+
 class _CategoryRow extends ConsumerWidget {
   final Category category;
   final int index;
   const _CategoryRow({super.key, required this.category, required this.index});
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final color = Color(category.colorValue);

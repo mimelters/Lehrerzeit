@@ -95,6 +95,10 @@ class _Report extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         _StatRow(data: data),
+        if (data.targetDuration != null) ...[
+          const SizedBox(height: 12),
+          _TargetCard(data: data),
+        ],
         const SizedBox(height: 24),
         _SectionTitle('Verteilung'),
         const SizedBox(height: 12),
@@ -124,10 +128,90 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
+class _TargetCard extends StatelessWidget {
+  final ReportData data;
+  const _TargetCard({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final target = data.targetDuration!;
+    final frac = data.targetFraction ?? 0.0;
+    final reached = frac >= 1.0;
+
+    final remaining = target - data.total;
+    final over = data.total - target;
+
+    // Reached is positive/green; still-open is neutral primary. Always paired
+    // with text + icon, never colour alone.
+    final barColor = reached ? Colors.green.shade700 : scheme.primary;
+    final pct = (frac * 100).round();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                reached ? Icons.check_circle : Icons.flag_outlined,
+                size: 18,
+                color: reached ? Colors.green.shade700 : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Soll / Ist',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
+              ),
+              Text(
+                '$pct%',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700, color: barColor),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: LinearProgressIndicator(
+              value: frac.clamp(0.0, 1.0),
+              minHeight: 10,
+              backgroundColor: scheme.primary.withValues(alpha: 0.12),
+              valueColor: AlwaysStoppedAnimation(barColor),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            reached
+                ? '${formatDuration(data.total)} von ${formatDuration(target)}'
+                    ' · ${formatDuration(over)} über dem Soll'
+                : '${formatDuration(data.total)} von ${formatDuration(target)}'
+                    ' · noch ${formatDuration(remaining)}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StatRow extends StatelessWidget {
   final ReportData data;
   const _StatRow({required this.data});
-
   @override
   Widget build(BuildContext context) {
     return Row(
