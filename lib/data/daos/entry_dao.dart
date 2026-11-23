@@ -1,11 +1,18 @@
 import 'package:drift/drift.dart';
 
 import '../database.dart';
+import '../models/categories.dart';
 import '../models/time_entries.dart';
 
 part 'entry_dao.g.dart';
 
-@DriftAccessor(tables: [TimeEntries])
+class EntryWithCategory {
+  final TimeEntry entry;
+  final Category category;
+  const EntryWithCategory(this.entry, this.category);
+}
+
+@DriftAccessor(tables: [TimeEntries, Categories])
 class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
   EntryDao(super.db);
 
@@ -13,6 +20,44 @@ class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
       (select(timeEntries)
             ..orderBy([(e) => OrderingTerm.desc(e.startTime)]))
           .watch();
+
+  // Completed entries (timer no longer running) joined with their category,
+  // newest first — this is what the history list shows.
+  Stream<List<EntryWithCategory>> watchCompletedWithCategory() {
+    final query = (select(timeEntries)
+          ..where((e) => e.isRunning.equals(false))
+          ..orderBy([(e) => OrderingTerm.desc(e.startTime)]))
+        .join([
+      innerJoin(categories, categories.id.equalsExp(timeEntries.categoryId)),
+    ]);
+    return query.watch().map((rows) => rows
+        .map((row) => EntryWithCategory(
+              row.readTable(timeEntries),
+              row.readTable(categories),
+            ))
+        .toList());
+  }
+
+  // Bookings overlapping [start, end), optionally ignoring one entry (when
+  // editing). Used to warn on manual entries per the spec.
+  Future<List<TimeEntry>> findOverlapping(
+    DateTime start,
+    DateTime end, {
+    int? excludeId,
+  }) {
+    return (select(timeEntries)
+          ..where((e) {
+            final hasEnd = e.endTime.isNotNull();
+            final overlaps = e.startTime.isSmallerThanValue(end) &
+                e.endTime.isBiggerThanValue(start);
+            var cond = hasEnd & overlaps;
+            if (excludeId != null) {
+              cond = cond & e.id.equals(excludeId).not();
+            }
+            return cond;
+          }))
+        .get();
+  }
 
   Future<TimeEntry?> getRunningEntry() =>
       (select(timeEntries)..where((e) => e.isRunning.equals(true)))

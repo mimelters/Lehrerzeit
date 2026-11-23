@@ -18,7 +18,7 @@ class StartScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('LehrerZeit')),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

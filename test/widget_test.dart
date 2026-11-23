@@ -1,20 +1,27 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
+import 'package:lehrerzeit/data/database.dart';
 import 'package:lehrerzeit/main.dart';
 
 void main() {
-  testWidgets('App smoke test', (WidgetTester tester) async {
+  setUpAll(() => initializeDateFormatting('de_DE'));
+
+  testWidgets('App boots and shows the Start tab', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
     await tester.pumpWidget(
-      const ProviderScope(child: LehrerzeitApp()),
+      ProviderScope(
+        overrides: [dbProvider.overrideWithValue(db)],
+        child: const LehrerzeitApp(),
+      ),
     );
-    expect(find.byType(LehrerzeitApp), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    expect(find.text('LehrerZeit'), findsOneWidget);
+    expect(find.text('Starten'), findsOneWidget);
   });
 }
