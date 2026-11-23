@@ -37,6 +37,26 @@ class CategoryViewModel extends AsyncNotifier<List<Category>> {
     ref.invalidateSelf();
   }
 
+  Future<void> edit({
+    required Category original,
+    required String name,
+    required int colorValue,
+    required String iconName,
+  }) async {
+    await _db.categoryDao.updateCategory(
+      original.copyWith(
+        name: name,
+        colorValue: colorValue,
+        iconName: iconName,
+      ),
+    );
+    ref.invalidateSelf();
+  }
+
+  /// Number of time entries referencing this category. Deletion is blocked
+  /// while > 0 because entries reference categories with ON DELETE RESTRICT.
+  Future<int> entryCount(int id) => _db.entryDao.countForCategory(id);
+
   Future<void> delete(int id) async {
     await _db.categoryDao.deleteById(id);
     ref.invalidateSelf();

@@ -63,6 +63,15 @@ class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
       (select(timeEntries)..where((e) => e.isRunning.equals(true)))
           .getSingleOrNull();
 
+  Future<int> countForCategory(int categoryId) async {
+    final count = countAll();
+    final q = selectOnly(timeEntries)
+      ..addColumns([count])
+      ..where(timeEntries.categoryId.equals(categoryId));
+    final row = await q.getSingle();
+    return row.read(count) ?? 0;
+  }
+
   Future<List<TimeEntry>> getForWeek(DateTime weekStart) {
     final weekEnd = weekStart.add(const Duration(days: 7));
     return (select(timeEntries)
