@@ -2,10 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/category_icons.dart';
+import '../../core/csv_export.dart';
+import '../../core/ical_export.dart';
 import '../../core/formatters.dart';
 import '../../data/daos/entry_dao.dart';
+import '../../data/database.dart';
+import '../../viewmodels/absence_viewmodel.dart';
 import '../../viewmodels/category_viewmodel.dart';
 import '../../viewmodels/entry_viewmodel.dart';
+import 'absence_entry_sheet.dart';
 import 'manual_entry_sheet.dart';
 
 class EntriesScreen extends ConsumerWidget {
@@ -14,22 +19,39 @@ class EntriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entriesAsync = ref.watch(entriesProvider);
+    final absencesAsync = ref.watch(absenceStreamProvider);
+    final csvKey = GlobalKey();
+    final icalKey = GlobalKey();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Einträge')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openSheet(context, ref),
-        icon: const Icon(Icons.add),
-        label: const Text('Nachtragen'),
+      appBar: AppBar(
+        title: const Text('Einträge'),
+        actions: [
+          IconButton(
+            key: icalKey,
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: 'Als iCal exportieren',
+            onPressed: () => _exportIcal(context, ref, icalKey),
+          ),
+          IconButton(
+            key: csvKey,
+            icon: const Icon(Icons.upload_file_outlined),
+            tooltip: 'Als CSV exportieren',
+            onPressed: () => _exportCsv(context, ref, csvKey),
+          ),
+        ],
+      ),
+      floatingActionButton: _AddMenu(
+        onAddEntry: () => _openEntrySheet(context, ref),
+        onAddAbsence: () => _openAbsenceSheet(context),
       ),
       body: entriesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Fehler: $e')),
         data: (entries) {
-          if (entries.isEmpty) {
-            return const _EmptyState();
-          }
-          final groups = _groupByDay(entries);
+          final absences = absencesAsync.value ?? [];
+          final groups = _groupByDay(entries, absences);
+          if (groups.isEmpty) return const _EmptyState();
           return ListView.builder(
             padding: const EdgeInsets.only(bottom: 88),
             itemCount: groups.length,
@@ -40,7 +62,50 @@ class EntriesScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _openSheet(BuildContext context, WidgetRef ref) async {
+  Future<void> _exportCsv(BuildContext context, WidgetRef ref, GlobalKey key) async {
+    await _runExport(
+      context,
+      () {
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+        return ref.read(csvExportProvider).exportEntries(sharePositionOrigin: origin);
+      },
+      successMessage: 'CSV erfolgreich geteilt',
+    );
+  }
+
+  Future<void> _exportIcal(BuildContext context, WidgetRef ref, GlobalKey key) async {
+    await _runExport(
+      context,
+      () {
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+        return ref.read(icalExportProvider).exportEntries(sharePositionOrigin: origin);
+      },
+      successMessage: 'Kalender-Export erfolgreich geteilt',
+    );
+  }
+
+  Future<void> _runExport(
+    BuildContext context,
+    Future<String> Function() export, {
+    required String successMessage,
+  }) async {
+    try {
+      final status = await export();
+      if (!context.mounted) return;
+      if (status == 'shared') {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(successMessage)));
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Export fehlgeschlagen: $e')));
+    }
+  }
+
+  Future<void> _openEntrySheet(BuildContext context, WidgetRef ref) async {
     final cats = ref.read(categoryProvider).value ?? [];
     if (cats.isEmpty) return;
     await showModalBottomSheet<void>(
@@ -50,24 +115,34 @@ class EntriesScreen extends ConsumerWidget {
     );
   }
 
-  List<_DayGroup> _groupByDay(List<EntryWithCategory> entries) {
-    final map = <DateTime, List<EntryWithCategory>>{};
+  Future<void> _openAbsenceSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const AbsenceEntrySheet(),
+    );
+  }
+
+  List<_DayGroup> _groupByDay(
+      List<EntryWithCategory> entries, List<AbsenceDay> absences) {
+    final map = <DateTime, _DayGroup>{};
     for (final e in entries) {
       final key = dayKey(e.entry.startTime);
-      map.putIfAbsent(key, () => []).add(e);
+      map.putIfAbsent(key, () => _DayGroup(day: key)).items.add(e);
     }
-    final groups = map.entries
-        .map((m) => _DayGroup(day: m.key, items: m.value))
-        .toList()
-      ..sort((a, b) => b.day.compareTo(a.day));
-    return groups;
+    for (final a in absences) {
+      final key = dayKey(a.date);
+      map.putIfAbsent(key, () => _DayGroup(day: key)).absence = a;
+    }
+    return map.values.toList()..sort((a, b) => b.day.compareTo(a.day));
   }
 }
 
 class _DayGroup {
   final DateTime day;
-  final List<EntryWithCategory> items;
-  _DayGroup({required this.day, required this.items});
+  final List<EntryWithCategory> items = [];
+  AbsenceDay? absence;
+  _DayGroup({required this.day});
 
   Duration get total => items.fold(
         Duration.zero,
@@ -108,6 +183,7 @@ class _DaySection extends StatelessWidget {
           ),
         ),
         ...group.items.map((e) => _EntryTile(data: e)),
+        if (group.absence != null) _AbsenceTile(absence: group.absence!),
       ],
     );
   }
@@ -230,6 +306,132 @@ class _EmptyState extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AbsenceTile extends ConsumerWidget {
+  final AbsenceDay absence;
+  const _AbsenceTile({required this.absence});
+
+  static const _icons = {
+    'sick': Icons.sick_outlined,
+    'vacation': Icons.beach_access_outlined,
+    'other': Icons.event_outlined,
+  };
+  static const _labels = {
+    'sick': 'Krank',
+    'vacation': 'Urlaub',
+    'other': 'Sonstiges',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final icon = _icons[absence.absenceType] ?? Icons.event_outlined;
+    final label = _labels[absence.absenceType] ?? absence.absenceType;
+
+    return Dismissible(
+      key: ValueKey('absence-${absence.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: Colors.red.shade700,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      confirmDismiss: (_) async {
+        final result = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Abwesenheit löschen?'),
+            content: const Text('Dieser Eintrag wird dauerhaft entfernt.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Abbrechen'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style:
+                    FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+                child: const Text('Löschen'),
+              ),
+            ],
+          ),
+        );
+        return result ?? false;
+      },
+      onDismissed: (_) => ref.read(absenceProvider.notifier).delete(absence.id),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: scheme.tertiary.withValues(alpha: 0.15),
+          child: Icon(icon, color: scheme.tertiary, size: 20),
+        ),
+        title: Text(label),
+        subtitle: absence.note != null ? Text(absence.note!) : null,
+        trailing: Text(
+          'Ganztägig',
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddMenu extends StatefulWidget {
+  final VoidCallback onAddEntry;
+  final VoidCallback onAddAbsence;
+  const _AddMenu({required this.onAddEntry, required this.onAddAbsence});
+
+  @override
+  State<_AddMenu> createState() => _AddMenuState();
+}
+
+class _AddMenuState extends State<_AddMenu> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (_open) ...[
+          FloatingActionButton.extended(
+            heroTag: 'fab_absence',
+            onPressed: () {
+              setState(() => _open = false);
+              widget.onAddAbsence();
+            },
+            icon: const Icon(Icons.sick_outlined),
+            label: const Text('Abwesenheit'),
+          ),
+          const SizedBox(height: 8),
+          FloatingActionButton.extended(
+            heroTag: 'fab_entry',
+            onPressed: () {
+              setState(() => _open = false);
+              widget.onAddEntry();
+            },
+            icon: const Icon(Icons.timer_outlined),
+            label: const Text('Zeit nachtragen'),
+          ),
+          const SizedBox(height: 8),
+        ],
+        FloatingActionButton(
+          heroTag: 'fab_main',
+          onPressed: () => setState(() => _open = !_open),
+          child: AnimatedRotation(
+            turns: _open ? 0.125 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: const Icon(Icons.add),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -15,7 +15,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [dbProvider.overrideWithValue(db)],
-        child: const LehrerzeitApp(),
+        child: const TimeTrackingApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -25,7 +25,7 @@ void main() {
   testWidgets('boots on Start tab with seeded categories', (tester) async {
     await pumpApp(tester);
 
-    expect(find.text('LehrerZeit'), findsOneWidget);
+    expect(find.text('Time Tracking'), findsOneWidget);
     expect(find.text('Starten'), findsOneWidget);
     // Default categories seeded on first launch, incl. the custom one.
     expect(find.text('Unterricht'), findsOneWidget);

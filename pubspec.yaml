@@ -44,6 +44,10 @@ dependencies:
   intl: ^0.20.3
   flutter_localizations:
     sdk: flutter
+  share_plus: ^10.0.0
+  flutter_local_notifications: ^23.0.4
+  package_info_plus: ^9.0.1
+  nfc_manager: ^4.0.0
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +61,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.17.1
   drift_dev: ^2.35.3
+  flutter_launcher_icons: ^0.14.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -68,6 +73,18 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/
+
+flutter_launcher_icons:
+  ios: true
+  android: true
+  image_path_ios: "assets/app_icon.png"
+  image_path_android: "assets/app_icon_android.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#1565C0"
+  adaptive_icon_foreground: "assets/app_icon_android.png"
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/formatters.dart';
+import '../core/public_holidays.dart';
 import '../data/database.dart';
+import '../data/daos/absence_dao.dart';
 import '../data/daos/entry_dao.dart';
 import 'settings_viewmodel.dart';
 
@@ -41,9 +44,15 @@ class ReportData {
   final List<CategorySlice> byCategory; // sorted desc
   final List<Bucket> buckets;
 
-  /// Target working time for this period, scaled from the weekly target.
-  /// `null` when no weekly target is configured.
+  /// Target working time for this period after deducting public holidays and
+  /// absences. `null` when no weekly target is configured.
   final Duration? targetDuration;
+
+  /// Number of public holidays (weekdays only) in this period.
+  final int holidayCount;
+
+  /// Number of absence days (sick / vacation / other) in this period.
+  final int absenceCount;
 
   const ReportData({
     required this.title,
@@ -53,10 +62,13 @@ class ReportData {
     required this.byCategory,
     required this.buckets,
     this.targetDuration,
+    this.holidayCount = 0,
+    this.absenceCount = 0,
   });
 
   Duration get delta => total - previousTotal;
-  bool get hasData => total > Duration.zero;
+  bool get hasData =>
+      total > Duration.zero || holidayCount > 0 || absenceCount > 0;
 
   /// Fraction of the target reached (0.0–…); `null` when no target is set.
   double? get targetFraction {
@@ -98,13 +110,15 @@ class ReportSelectionNotifier extends Notifier<ReportSelection> {
 
 final reportDataProvider = FutureProvider<ReportData>((ref) async {
   final sel = ref.watch(reportSelectionProvider);
-  final dao = ref.watch(dbProvider).entryDao;
+  final db = ref.watch(dbProvider);
   final targetHours = await ref.watch(weeklyTargetProvider.future);
+  final land = await ref.watch(bundeslandProvider.future);
+  final cats = await _categoryIndex(ref);
 
   if (sel.period == ReportPeriod.week) {
-    return _buildWeek(dao, sel.anchor, await _categoryIndex(ref), targetHours);
+    return _buildWeek(db.entryDao, db.absenceDao, sel.anchor, cats, targetHours, land);
   }
-  return _buildMonth(dao, sel.anchor, await _categoryIndex(ref), targetHours);
+  return _buildMonth(db.entryDao, db.absenceDao, sel.anchor, cats, targetHours, land);
 });
 
 Future<Map<int, Category>> _categoryIndex(Ref ref) async {
@@ -119,15 +133,22 @@ const _monthNames = [
 ];
 
 Future<ReportData> _buildWeek(
-  EntryDao dao,
+  EntryDao entryDao,
+  AbsenceDao absenceDao,
   DateTime anchor,
   Map<int, Category> cats,
   double? targetHours,
+  Bundesland? land,
 ) async {
   final start = mondayOf(anchor);
+  final end = start.add(const Duration(days: 7));
   final prevStart = start.subtract(const Duration(days: 7));
-  final current = await dao.getForWeek(start);
-  final previous = await dao.getForWeek(prevStart);
+  final current = await entryDao.getForWeek(start);
+  final previous = await entryDao.getForWeek(prevStart);
+  final absences = await absenceDao.getForRange(start, end);
+  final absenceCount = absences
+      .where((a) => dayKey(a.date).weekday <= 5)
+      .length;
 
   final buckets = List.generate(7, (i) {
     final dayTotal = current
@@ -136,8 +157,17 @@ Future<ReportData> _buildWeek(
     return Bucket(_weekdayLabels[i], dayTotal);
   });
 
-  final end = start.add(const Duration(days: 6));
-  final title = '${start.day}.${start.month}.–${end.day}.${end.month}.${end.year}';
+  final displayEnd = end.subtract(const Duration(days: 1));
+  final title =
+      '${start.day}.${start.month}.–${displayEnd.day}.${displayEnd.month}.${displayEnd.year}';
+
+  final holidayCount =
+      land == null ? 0 : workdayHolidayCount(start, end, land);
+  final deductionDays = holidayCount + absenceCount;
+  final deductionHours =
+      targetHours == null ? 0.0 : deductionDays * targetHours / 5.0;
+  final adjustedTarget =
+      targetHours == null ? null : (targetHours - deductionHours).clamp(0.0, 168.0);
 
   return ReportData(
     title: title,
@@ -146,21 +176,31 @@ Future<ReportData> _buildWeek(
     avgPerActiveDay: _avgPerActiveDay(current),
     byCategory: _byCategory(current, cats),
     buckets: buckets,
-    targetDuration: _hoursToDuration(targetHours),
+    targetDuration: _hoursToDuration(adjustedTarget),
+    holidayCount: holidayCount,
+    absenceCount: absenceCount,
   );
 }
 
 Future<ReportData> _buildMonth(
-  EntryDao dao,
+  EntryDao entryDao,
+  AbsenceDao absenceDao,
   DateTime anchor,
   Map<int, Category> cats,
   double? targetHours,
+  Bundesland? land,
 ) async {
   final year = anchor.year;
   final month = anchor.month;
   final prev = DateTime(year, month - 1, 1);
-  final current = await dao.getForMonth(year, month);
-  final previous = await dao.getForMonth(prev.year, prev.month);
+  final start = DateTime(year, month);
+  final end = DateTime(year, month + 1);
+  final current = await entryDao.getForMonth(year, month);
+  final previous = await entryDao.getForMonth(prev.year, prev.month);
+  final absences = await absenceDao.getForRange(start, end);
+  final absenceCount = absences
+      .where((a) => dayKey(a.date).weekday <= 5)
+      .length;
 
   final daysInMonth = DateTime(year, month + 1, 0).day;
   final buckets = List.generate(daysInMonth, (i) {
@@ -168,14 +208,20 @@ Future<ReportData> _buildMonth(
     final dayTotal = current
         .where((e) => e.startTime.day == day)
         .fold(Duration.zero, (s, e) => s + _dur(e));
-    // Label only every 5th day to avoid clutter.
     final label = (day == 1 || day % 5 == 0) ? '$day' : '';
     return Bucket(label, dayTotal);
   });
 
-  // Monthly target = weekly target scaled by the number of weeks in the month.
+  final holidayCount =
+      land == null ? 0 : workdayHolidayCount(start, end, land);
   final monthlyTarget =
       targetHours == null ? null : targetHours * daysInMonth / 7.0;
+  final deductionDays = holidayCount + absenceCount;
+  final deductionHours = targetHours == null
+      ? 0.0
+      : deductionDays * targetHours / 5.0;
+  final adjustedMonthly =
+      monthlyTarget == null ? null : (monthlyTarget - deductionHours).clamp(0.0, 744.0);
 
   return ReportData(
     title: '${_monthNames[month - 1]} $year',
@@ -184,7 +230,9 @@ Future<ReportData> _buildMonth(
     avgPerActiveDay: _avgPerActiveDay(current),
     byCategory: _byCategory(current, cats),
     buckets: buckets,
-    targetDuration: _hoursToDuration(monthlyTarget),
+    targetDuration: _hoursToDuration(adjustedMonthly),
+    holidayCount: holidayCount,
+    absenceCount: absenceCount,
   );
 }
 

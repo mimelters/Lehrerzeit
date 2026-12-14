@@ -2,21 +2,54 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/category_icons.dart';
+import '../../core/nfc_service.dart';
 import '../../data/database.dart';
 import '../../viewmodels/timer_viewmodel.dart';
 import '../../viewmodels/category_viewmodel.dart';
 import 'category_picker_sheet.dart';
 
-class StartScreen extends ConsumerWidget {
+class StartScreen extends ConsumerStatefulWidget {
   const StartScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StartScreen> createState() => _StartScreenState();
+}
+
+class _StartScreenState extends ConsumerState<StartScreen> {
+  bool _nfcSessionActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeStartNfcSession();
+  }
+
+  Future<void> _maybeStartNfcSession() async {
+    final avail = await ref.read(nfcAvailableProvider.future);
+    if (!avail || !mounted) return;
+    try {
+      await ref.read(nfcServiceProvider).startTimerSession();
+      if (mounted) setState(() => _nfcSessionActive = true);
+    } catch (_) {
+      // NFC not available on this device/session, silently ignore
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_nfcSessionActive) {
+      ref.read(nfcServiceProvider).stopTimerSession();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final timer = ref.watch(timerProvider);
     final categoriesAsync = ref.watch(categoryProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('LehrerZeit')),
+      appBar: AppBar(title: const Text('Time Tracking')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -107,9 +140,62 @@ class _TimerCard extends StatelessWidget {
                   fontWeight: FontWeight.w300,
                 ),
           ),
+          if (timer.isRunning && timer.runningEntry != null) ...[
+            const SizedBox(height: 12),
+            _StartTimeChip(
+              startTime: timer.runningEntry!.startTime,
+              color: color,
+            ),
+          ],
         ],
       ),
     );
+  }
+}
+
+class _StartTimeChip extends ConsumerWidget {
+  final DateTime startTime;
+  final Color color;
+  const _StartTimeChip({required this.startTime, required this.color});
+
+  String _fmt(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ActionChip(
+      avatar: Icon(Icons.edit_outlined, size: 14, color: color),
+      label: Text('Start: ${_fmt(startTime)}',
+          style: TextStyle(color: color, fontSize: 12)),
+      backgroundColor: color.withValues(alpha: 0.08),
+      side: BorderSide(color: color.withValues(alpha: 0.3)),
+      visualDensity: VisualDensity.compact,
+      onPressed: () => _pickStartTime(context, ref),
+    );
+  }
+
+  Future<void> _pickStartTime(BuildContext context, WidgetRef ref) async {
+    final now = DateTime.now();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(startTime),
+      helpText: 'Startzeit ändern',
+    );
+    if (picked == null || !context.mounted) return;
+
+    var newStart = DateTime(
+      now.year, now.month, now.day, picked.hour, picked.minute,
+    );
+    if (newStart.isAfter(now)) {
+      newStart = newStart.subtract(const Duration(days: 1));
+    }
+    final error =
+        await ref.read(timerProvider.notifier).updateStartTime(newStart);
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    }
   }
 }
 

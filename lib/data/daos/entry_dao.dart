@@ -60,8 +60,14 @@ class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
   }
 
   Future<TimeEntry?> getRunningEntry() =>
-      (select(timeEntries)..where((e) => e.isRunning.equals(true)))
+      (select(timeEntries)
+            ..where((e) => e.isRunning.equals(true))
+            ..orderBy([(e) => OrderingTerm.desc(e.startTime)])
+            ..limit(1))
           .getSingleOrNull();
+
+  Future<List<TimeEntry>> getAllRunning() =>
+      (select(timeEntries)..where((e) => e.isRunning.equals(true))).get();
 
   Future<int> countForCategory(int categoryId) async {
     final count = countAll();
@@ -105,4 +111,8 @@ class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
 
   Future<int> deleteById(int id) =>
       (delete(timeEntries)..where((e) => e.id.equals(id))).go();
+
+  Future<int> reassignCategory(int fromId, int toId) =>
+      (update(timeEntries)..where((e) => e.categoryId.equals(fromId)))
+          .write(TimeEntriesCompanion(categoryId: Value(toId)));
 }

@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/category_icons.dart';
 import '../../core/formatters.dart';
+import '../../core/nfc_service.dart';
+import '../../core/public_holidays.dart';
 import '../../data/database.dart';
 import '../../viewmodels/category_viewmodel.dart';
 import '../../viewmodels/settings_viewmodel.dart';
 import 'category_editor_sheet.dart';
+import 'nfc_tokens_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -29,6 +33,12 @@ class SettingsScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _WeeklyTargetTile(),
+            const Divider(height: 1),
+            const _NfcTile(),
+            const Divider(height: 1),
+            const _BundeslandTile(),
+            const Divider(height: 1),
+            const _CategoryPresetTile(),
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -65,6 +75,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            const Divider(height: 1),
+            const _VersionTile(),
           ],
         ),
       ),
@@ -222,23 +234,67 @@ class _CategoryRow extends ConsumerWidget {
     if (!context.mounted) return;
 
     if (count > 0) {
-      showDialog<void>(
+      final allCats = ref.read(categoryProvider).value ?? [];
+      final others = allCats.where((c) => c.id != category.id).toList();
+      if (!context.mounted) return;
+
+      final target = await showDialog<Category>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Kann nicht gelöscht werden'),
-          content: Text(
-            '„${category.name}" wird von $count '
-            '${count == 1 ? 'Buchung' : 'Buchungen'} verwendet. '
-            'Bitte zuerst diese Einträge löschen oder umbuchen.',
+          title: const Text('Einträge umbuchen'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '„${category.name}" hat $count '
+                '${count == 1 ? 'Buchung' : 'Buchungen'}. '
+                'Auf welche Kategorie sollen sie umgebucht werden?',
+              ),
+              const SizedBox(height: 12),
+              if (others.isEmpty)
+                const Text('Keine andere Kategorie vorhanden.')
+              else
+                ...others.map((cat) {
+                  final color = Color(cat.colorValue);
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: color.withValues(alpha: 0.15),
+                      child: Icon(categoryIconData(cat.iconName),
+                          color: color, size: 16),
+                    ),
+                    title: Text(cat.name),
+                    onTap: () => Navigator.pop(ctx, cat),
+                  );
+                }),
+            ],
           ),
           actions: [
-            FilledButton(
+            TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK'),
+              child: const Text('Abbrechen'),
             ),
           ],
         ),
       );
+      if (target == null || !context.mounted) return;
+
+      await ref
+          .read(categoryProvider.notifier)
+          .reassignAndDelete(category.id, target.id);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '$count ${count == 1 ? 'Buchung' : 'Buchungen'} nach '
+              '„${target.name}" umgebucht.',
+            ),
+          ),
+        );
+      }
       return;
     }
 
@@ -263,5 +319,245 @@ class _CategoryRow extends ConsumerWidget {
     if (confirm == true) {
       await ref.read(categoryProvider.notifier).delete(category.id);
     }
+  }
+}
+
+class _CategoryPresetTile extends ConsumerWidget {
+  const _CategoryPresetTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final preset = ref.watch(categoryPresetProvider).value ??
+        CategoryPreset.lehrer;
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: scheme.primary.withValues(alpha: 0.15),
+        child: Icon(Icons.category_outlined, color: scheme.primary),
+      ),
+      title: const Text('Kategorie-Vorlage'),
+      subtitle: Text(
+        preset == CategoryPreset.sapEducation ? 'SAP Education' : 'Lehrer',
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _pick(context, ref, preset),
+    );
+  }
+
+  Future<void> _pick(
+      BuildContext context, WidgetRef ref, CategoryPreset current) async {
+    final picked = await showDialog<CategoryPreset>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Kategorie-Vorlage wählen'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Bestehende Kategorien ohne Buchungen werden ersetzt. '
+              'Kategorien mit Buchungen bleiben erhalten.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, CategoryPreset.lehrer),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Lehrer')),
+                if (current == CategoryPreset.lehrer)
+                  Icon(Icons.check,
+                      color: Theme.of(ctx).colorScheme.primary, size: 20),
+              ],
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, CategoryPreset.sapEducation),
+            child: Row(
+              children: [
+                const Expanded(child: Text('SAP Education')),
+                if (current == CategoryPreset.sapEducation)
+                  Icon(Icons.check,
+                      color: Theme.of(ctx).colorScheme.primary, size: 20),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || picked == current) return;
+    if (!context.mounted) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Vorlage wechseln?'),
+        content: Text(
+          'Kategorie-Vorlage auf '
+          '"${picked == CategoryPreset.sapEducation ? 'SAP Education' : 'Lehrer'}" '
+          'wechseln? Kategorien ohne Buchungen werden ersetzt.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Wechseln'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await ref.read(categoryPresetProvider.notifier).set(picked);
+    }
+  }
+}
+
+class _NfcTile extends ConsumerWidget {
+  const _NfcTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final nfcAsync = ref.watch(nfcAvailableProvider);
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: scheme.primary.withValues(alpha: 0.15),
+        child: Icon(Icons.nfc, color: scheme.primary),
+      ),
+      title: const Text('NFC-Tags'),
+      subtitle: Text(
+        nfcAsync.when(
+          data: (ok) => ok ? 'Tags für Kategorien registrieren' : 'NFC nicht verfügbar',
+          loading: () => '…',
+          error: (err, stack) => 'NFC nicht verfügbar',
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const NfcTokensScreen()),
+      ),
+    );
+  }
+}
+
+class _BundeslandTile extends ConsumerWidget {
+  const _BundeslandTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final land = ref.watch(bundeslandProvider).value;
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: scheme.primary.withValues(alpha: 0.15),
+        child: Icon(Icons.map_outlined, color: scheme.primary),
+      ),
+      title: const Text('Bundesland'),
+      subtitle: Text(land?.label ?? 'Nicht festgelegt'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _pick(context, ref, land),
+    );
+  }
+
+  Future<void> _pick(
+      BuildContext context, WidgetRef ref, Bundesland? current) async {
+    final picked = await showModalBottomSheet<Bundesland?>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _BundeslandPicker(current: current),
+    );
+    if (picked != null) {
+      await ref.read(bundeslandProvider.notifier).set(picked);
+    }
+  }
+}
+
+class _BundeslandPicker extends StatelessWidget {
+  final Bundesland? current;
+  const _BundeslandPicker({this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      maxChildSize: 0.9,
+      builder: (_, controller) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
+              children: [
+                Text('Bundesland wählen',
+                    style: Theme.of(context).textTheme.titleLarge),
+                const Spacer(),
+                if (current != null)
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, null),
+                    child: const Text('Löschen'),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              controller: controller,
+              children: Bundesland.values
+                  .map((b) => ListTile(
+                        title: Text(b.label),
+                        trailing: b == current
+                            ? Icon(Icons.check,
+                                color: Theme.of(context).colorScheme.primary)
+                            : null,
+                        onTap: () => Navigator.pop(context, b),
+                      ))
+                  .toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VersionTile extends StatefulWidget {
+  const _VersionTile();
+
+  @override
+  State<_VersionTile> createState() => _VersionTileState();
+}
+
+class _VersionTileState extends State<_VersionTile> {
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) {
+        setState(() => _version = '${info.version} (${info.buildNumber})');
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      title: Text(
+        'Version ${_version ?? '…'}',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+        textAlign: TextAlign.center,
+      ),
+    );
   }
 }

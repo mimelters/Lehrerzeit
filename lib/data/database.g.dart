@@ -1124,15 +1124,584 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 }
 
+class $AbsenceDaysTable extends AbsenceDays
+    with TableInfo<$AbsenceDaysTable, AbsenceDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AbsenceDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _absenceTypeMeta = const VerificationMeta(
+    'absenceType',
+  );
+  @override
+  late final GeneratedColumn<String> absenceType = GeneratedColumn<String>(
+    'absence_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('sick'),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, date, absenceType, note];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'absence_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AbsenceDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('absence_type')) {
+      context.handle(
+        _absenceTypeMeta,
+        absenceType.isAcceptableOrUnknown(
+          data['absence_type']!,
+          _absenceTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AbsenceDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AbsenceDay(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      absenceType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}absence_type'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+    );
+  }
+
+  @override
+  $AbsenceDaysTable createAlias(String alias) {
+    return $AbsenceDaysTable(attachedDatabase, alias);
+  }
+}
+
+class AbsenceDay extends DataClass implements Insertable<AbsenceDay> {
+  final int id;
+  final DateTime date;
+  final String absenceType;
+  final String? note;
+  const AbsenceDay({
+    required this.id,
+    required this.date,
+    required this.absenceType,
+    this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['date'] = Variable<DateTime>(date);
+    map['absence_type'] = Variable<String>(absenceType);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    return map;
+  }
+
+  AbsenceDaysCompanion toCompanion(bool nullToAbsent) {
+    return AbsenceDaysCompanion(
+      id: Value(id),
+      date: Value(date),
+      absenceType: Value(absenceType),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+    );
+  }
+
+  factory AbsenceDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AbsenceDay(
+      id: serializer.fromJson<int>(json['id']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      absenceType: serializer.fromJson<String>(json['absenceType']),
+      note: serializer.fromJson<String?>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'date': serializer.toJson<DateTime>(date),
+      'absenceType': serializer.toJson<String>(absenceType),
+      'note': serializer.toJson<String?>(note),
+    };
+  }
+
+  AbsenceDay copyWith({
+    int? id,
+    DateTime? date,
+    String? absenceType,
+    Value<String?> note = const Value.absent(),
+  }) => AbsenceDay(
+    id: id ?? this.id,
+    date: date ?? this.date,
+    absenceType: absenceType ?? this.absenceType,
+    note: note.present ? note.value : this.note,
+  );
+  AbsenceDay copyWithCompanion(AbsenceDaysCompanion data) {
+    return AbsenceDay(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      absenceType: data.absenceType.present
+          ? data.absenceType.value
+          : this.absenceType,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AbsenceDay(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('absenceType: $absenceType, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, date, absenceType, note);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AbsenceDay &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.absenceType == this.absenceType &&
+          other.note == this.note);
+}
+
+class AbsenceDaysCompanion extends UpdateCompanion<AbsenceDay> {
+  final Value<int> id;
+  final Value<DateTime> date;
+  final Value<String> absenceType;
+  final Value<String?> note;
+  const AbsenceDaysCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.absenceType = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  AbsenceDaysCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime date,
+    this.absenceType = const Value.absent(),
+    this.note = const Value.absent(),
+  }) : date = Value(date);
+  static Insertable<AbsenceDay> custom({
+    Expression<int>? id,
+    Expression<DateTime>? date,
+    Expression<String>? absenceType,
+    Expression<String>? note,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (absenceType != null) 'absence_type': absenceType,
+      if (note != null) 'note': note,
+    });
+  }
+
+  AbsenceDaysCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? date,
+    Value<String>? absenceType,
+    Value<String?>? note,
+  }) {
+    return AbsenceDaysCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      absenceType: absenceType ?? this.absenceType,
+      note: note ?? this.note,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (absenceType.present) {
+      map['absence_type'] = Variable<String>(absenceType.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AbsenceDaysCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('absenceType: $absenceType, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NfcTokensTable extends NfcTokens
+    with TableInfo<$NfcTokensTable, NfcToken> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NfcTokensTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _uidMeta = const VerificationMeta('uid');
+  @override
+  late final GeneratedColumn<String> uid = GeneratedColumn<String>(
+    'uid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<int> categoryId = GeneratedColumn<int>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES categories (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [uid, categoryId, label];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'nfc_tokens';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NfcToken> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('uid')) {
+      context.handle(
+        _uidMeta,
+        uid.isAcceptableOrUnknown(data['uid']!, _uidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uidMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {uid};
+  @override
+  NfcToken map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NfcToken(
+      uid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uid'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}category_id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+    );
+  }
+
+  @override
+  $NfcTokensTable createAlias(String alias) {
+    return $NfcTokensTable(attachedDatabase, alias);
+  }
+}
+
+class NfcToken extends DataClass implements Insertable<NfcToken> {
+  final String uid;
+  final int categoryId;
+  final String? label;
+  const NfcToken({required this.uid, required this.categoryId, this.label});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['uid'] = Variable<String>(uid);
+    map['category_id'] = Variable<int>(categoryId);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    return map;
+  }
+
+  NfcTokensCompanion toCompanion(bool nullToAbsent) {
+    return NfcTokensCompanion(
+      uid: Value(uid),
+      categoryId: Value(categoryId),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+    );
+  }
+
+  factory NfcToken.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NfcToken(
+      uid: serializer.fromJson<String>(json['uid']),
+      categoryId: serializer.fromJson<int>(json['categoryId']),
+      label: serializer.fromJson<String?>(json['label']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'uid': serializer.toJson<String>(uid),
+      'categoryId': serializer.toJson<int>(categoryId),
+      'label': serializer.toJson<String?>(label),
+    };
+  }
+
+  NfcToken copyWith({
+    String? uid,
+    int? categoryId,
+    Value<String?> label = const Value.absent(),
+  }) => NfcToken(
+    uid: uid ?? this.uid,
+    categoryId: categoryId ?? this.categoryId,
+    label: label.present ? label.value : this.label,
+  );
+  NfcToken copyWithCompanion(NfcTokensCompanion data) {
+    return NfcToken(
+      uid: data.uid.present ? data.uid.value : this.uid,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      label: data.label.present ? data.label.value : this.label,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NfcToken(')
+          ..write('uid: $uid, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('label: $label')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(uid, categoryId, label);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NfcToken &&
+          other.uid == this.uid &&
+          other.categoryId == this.categoryId &&
+          other.label == this.label);
+}
+
+class NfcTokensCompanion extends UpdateCompanion<NfcToken> {
+  final Value<String> uid;
+  final Value<int> categoryId;
+  final Value<String?> label;
+  final Value<int> rowid;
+  const NfcTokensCompanion({
+    this.uid = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.label = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NfcTokensCompanion.insert({
+    required String uid,
+    required int categoryId,
+    this.label = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : uid = Value(uid),
+       categoryId = Value(categoryId);
+  static Insertable<NfcToken> custom({
+    Expression<String>? uid,
+    Expression<int>? categoryId,
+    Expression<String>? label,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (uid != null) 'uid': uid,
+      if (categoryId != null) 'category_id': categoryId,
+      if (label != null) 'label': label,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NfcTokensCompanion copyWith({
+    Value<String>? uid,
+    Value<int>? categoryId,
+    Value<String?>? label,
+    Value<int>? rowid,
+  }) {
+    return NfcTokensCompanion(
+      uid: uid ?? this.uid,
+      categoryId: categoryId ?? this.categoryId,
+      label: label ?? this.label,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (uid.present) {
+      map['uid'] = Variable<String>(uid.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<int>(categoryId.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NfcTokensCompanion(')
+          ..write('uid: $uid, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('label: $label, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $TimeEntriesTable timeEntries = $TimeEntriesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $AbsenceDaysTable absenceDays = $AbsenceDaysTable(this);
+  late final $NfcTokensTable nfcTokens = $NfcTokensTable(this);
   late final CategoryDao categoryDao = CategoryDao(this as AppDatabase);
   late final EntryDao entryDao = EntryDao(this as AppDatabase);
   late final SettingsDao settingsDao = SettingsDao(this as AppDatabase);
+  late final AbsenceDao absenceDao = AbsenceDao(this as AppDatabase);
+  late final NfcTokenDao nfcTokenDao = NfcTokenDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1141,7 +1710,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categories,
     timeEntries,
     appSettings,
+    absenceDays,
+    nfcTokens,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'categories',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('nfc_tokens', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
@@ -1178,6 +1759,24 @@ final class $$CategoriesTableReferences
     ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_timeEntriesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$NfcTokensTable, List<NfcToken>>
+  _nfcTokensRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.nfcTokens,
+    aliasName: 'categories__id__nfc_tokens__category_id',
+  );
+
+  $$NfcTokensTableProcessedTableManager get nfcTokensRefs {
+    final manager = $$NfcTokensTableTableManager(
+      $_db,
+      $_db.nfcTokens,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_nfcTokensRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -1239,6 +1838,31 @@ class $$CategoriesTableFilterComposer
           }) => $$TimeEntriesTableFilterComposer(
             $db: $db,
             $table: $db.timeEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> nfcTokensRefs(
+    Expression<bool> Function($$NfcTokensTableFilterComposer f) f,
+  ) {
+    final $$NfcTokensTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.nfcTokens,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NfcTokensTableFilterComposer(
+            $db: $db,
+            $table: $db.nfcTokens,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -1342,6 +1966,31 @@ class $$CategoriesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> nfcTokensRefs<T extends Object>(
+    Expression<T> Function($$NfcTokensTableAnnotationComposer a) f,
+  ) {
+    final $$NfcTokensTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.nfcTokens,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NfcTokensTableAnnotationComposer(
+            $db: $db,
+            $table: $db.nfcTokens,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CategoriesTableTableManager
@@ -1357,7 +2006,7 @@ class $$CategoriesTableTableManager
           $$CategoriesTableUpdateCompanionBuilder,
           (Category, $$CategoriesTableReferences),
           Category,
-          PrefetchHooks Function({bool timeEntriesRefs})
+          PrefetchHooks Function({bool timeEntriesRefs, bool nfcTokensRefs})
         > {
   $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
     : super(
@@ -1410,37 +2059,61 @@ class $$CategoriesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({timeEntriesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (timeEntriesRefs) db.timeEntries],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (timeEntriesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Category,
-                      $CategoriesTable,
-                      TimeEntry,
-                      $TimeEntriesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$CategoriesTableReferences
-                          ._timeEntriesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$CategoriesTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).timeEntriesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'category_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({timeEntriesRefs = false, nfcTokensRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (timeEntriesRefs) db.timeEntries,
+                    if (nfcTokensRefs) db.nfcTokens,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (timeEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Category,
+                          $CategoriesTable,
+                          TimeEntry,
+                          $TimeEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CategoriesTableReferences
+                              ._timeEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).timeEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'category_id',
+                          typedResults: items,
+                        ),
+                      if (nfcTokensRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Category,
+                          $CategoriesTable,
+                          NfcToken,
+                          $NfcTokensTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CategoriesTableReferences
+                              ._nfcTokensRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CategoriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).nfcTokensRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'category_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -1457,7 +2130,7 @@ typedef $$CategoriesTableProcessedTableManager =
       $$CategoriesTableUpdateCompanionBuilder,
       (Category, $$CategoriesTableReferences),
       Category,
-      PrefetchHooks Function({bool timeEntriesRefs})
+      PrefetchHooks Function({bool timeEntriesRefs, bool nfcTokensRefs})
     >;
 typedef $$TimeEntriesTableCreateCompanionBuilder =
     TimeEntriesCompanion Function({
@@ -1974,6 +2647,467 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSetting,
       PrefetchHooks Function()
     >;
+typedef $$AbsenceDaysTableCreateCompanionBuilder =
+    AbsenceDaysCompanion Function({
+      Value<int> id,
+      required DateTime date,
+      Value<String> absenceType,
+      Value<String?> note,
+    });
+typedef $$AbsenceDaysTableUpdateCompanionBuilder =
+    AbsenceDaysCompanion Function({
+      Value<int> id,
+      Value<DateTime> date,
+      Value<String> absenceType,
+      Value<String?> note,
+    });
+
+class $$AbsenceDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $AbsenceDaysTable> {
+  $$AbsenceDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get absenceType => $composableBuilder(
+    column: $table.absenceType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AbsenceDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $AbsenceDaysTable> {
+  $$AbsenceDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get absenceType => $composableBuilder(
+    column: $table.absenceType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AbsenceDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AbsenceDaysTable> {
+  $$AbsenceDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get absenceType => $composableBuilder(
+    column: $table.absenceType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+}
+
+class $$AbsenceDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AbsenceDaysTable,
+          AbsenceDay,
+          $$AbsenceDaysTableFilterComposer,
+          $$AbsenceDaysTableOrderingComposer,
+          $$AbsenceDaysTableAnnotationComposer,
+          $$AbsenceDaysTableCreateCompanionBuilder,
+          $$AbsenceDaysTableUpdateCompanionBuilder,
+          (
+            AbsenceDay,
+            BaseReferences<_$AppDatabase, $AbsenceDaysTable, AbsenceDay>,
+          ),
+          AbsenceDay,
+          PrefetchHooks Function()
+        > {
+  $$AbsenceDaysTableTableManager(_$AppDatabase db, $AbsenceDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AbsenceDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AbsenceDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AbsenceDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String> absenceType = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+              }) => AbsenceDaysCompanion(
+                id: id,
+                date: date,
+                absenceType: absenceType,
+                note: note,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime date,
+                Value<String> absenceType = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+              }) => AbsenceDaysCompanion.insert(
+                id: id,
+                date: date,
+                absenceType: absenceType,
+                note: note,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AbsenceDaysTable, AbsenceDay>(table),
+                  BaseReferences<_$AppDatabase, $AbsenceDaysTable, AbsenceDay>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AbsenceDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AbsenceDaysTable,
+      AbsenceDay,
+      $$AbsenceDaysTableFilterComposer,
+      $$AbsenceDaysTableOrderingComposer,
+      $$AbsenceDaysTableAnnotationComposer,
+      $$AbsenceDaysTableCreateCompanionBuilder,
+      $$AbsenceDaysTableUpdateCompanionBuilder,
+      (
+        AbsenceDay,
+        BaseReferences<_$AppDatabase, $AbsenceDaysTable, AbsenceDay>,
+      ),
+      AbsenceDay,
+      PrefetchHooks Function()
+    >;
+typedef $$NfcTokensTableCreateCompanionBuilder = NfcTokensCompanion Function({
+  required String uid,
+  required int categoryId,
+  Value<String?> label,
+  Value<int> rowid,
+});
+typedef $$NfcTokensTableUpdateCompanionBuilder = NfcTokensCompanion Function({
+  Value<String> uid,
+  Value<int> categoryId,
+  Value<String?> label,
+  Value<int> rowid,
+});
+
+final class $$NfcTokensTableReferences
+    extends BaseReferences<_$AppDatabase, $NfcTokensTable, NfcToken> {
+  $$NfcTokensTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CategoriesTable _categoryIdTable(_$AppDatabase db) =>
+      db.categories.createAlias('nfc_tokens__category_id__categories__id');
+
+  $$CategoriesTableProcessedTableManager get categoryId {
+    final $_column = $_itemColumn<int>('category_id')!;
+
+    final manager = $$CategoriesTableTableManager(
+      $_db,
+      $_db.categories,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$NfcTokensTableFilterComposer
+    extends Composer<_$AppDatabase, $NfcTokensTable> {
+  $$NfcTokensTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CategoriesTableFilterComposer get categoryId {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NfcTokensTableOrderingComposer
+    extends Composer<_$AppDatabase, $NfcTokensTable> {
+  $$NfcTokensTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CategoriesTableOrderingComposer get categoryId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NfcTokensTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NfcTokensTable> {
+  $$NfcTokensTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get uid =>
+      $composableBuilder(column: $table.uid, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  $$CategoriesTableAnnotationComposer get categoryId {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NfcTokensTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NfcTokensTable,
+          NfcToken,
+          $$NfcTokensTableFilterComposer,
+          $$NfcTokensTableOrderingComposer,
+          $$NfcTokensTableAnnotationComposer,
+          $$NfcTokensTableCreateCompanionBuilder,
+          $$NfcTokensTableUpdateCompanionBuilder,
+          (NfcToken, $$NfcTokensTableReferences),
+          NfcToken,
+          PrefetchHooks Function({bool categoryId})
+        > {
+  $$NfcTokensTableTableManager(_$AppDatabase db, $NfcTokensTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NfcTokensTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NfcTokensTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NfcTokensTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> uid = const Value.absent(),
+                Value<int> categoryId = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NfcTokensCompanion(
+                uid: uid,
+                categoryId: categoryId,
+                label: label,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String uid,
+                required int categoryId,
+                Value<String?> label = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NfcTokensCompanion.insert(
+                uid: uid,
+                categoryId: categoryId,
+                label: label,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NfcTokensTable, NfcToken>(table),
+                  $$NfcTokensTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({categoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (categoryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.categoryId,
+                        referencedTable: $$NfcTokensTableReferences
+                            ._categoryIdTable(db),
+                        referencedColumn: $$NfcTokensTableReferences
+                            ._categoryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$NfcTokensTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NfcTokensTable,
+      NfcToken,
+      $$NfcTokensTableFilterComposer,
+      $$NfcTokensTableOrderingComposer,
+      $$NfcTokensTableAnnotationComposer,
+      $$NfcTokensTableCreateCompanionBuilder,
+      $$NfcTokensTableUpdateCompanionBuilder,
+      (NfcToken, $$NfcTokensTableReferences),
+      NfcToken,
+      PrefetchHooks Function({bool categoryId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1984,4 +3118,8 @@ class $AppDatabaseManager {
       $$TimeEntriesTableTableManager(_db, _db.timeEntries);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$AbsenceDaysTableTableManager get absenceDays =>
+      $$AbsenceDaysTableTableManager(_db, _db.absenceDays);
+  $$NfcTokensTableTableManager get nfcTokens =>
+      $$NfcTokensTableTableManager(_db, _db.nfcTokens);
 }

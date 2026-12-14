@@ -62,6 +62,13 @@ class CategoryViewModel extends AsyncNotifier<List<Category>> {
     ref.invalidateSelf();
   }
 
+  /// Reassigns all entries from [fromId] to [toId], then deletes [fromId].
+  Future<void> reassignAndDelete(int fromId, int toId) async {
+    await _db.entryDao.reassignCategory(fromId, toId);
+    await _db.categoryDao.deleteById(fromId);
+    ref.invalidateSelf();
+  }
+
   Future<void> reorder(int oldIndex, int newIndex) async {
     final all = await _db.categoryDao.getAll();
     final reordered = List<Category>.from(all);

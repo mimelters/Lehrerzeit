@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/category_icons.dart';
+import '../../core/csv_export.dart';
+import '../../core/ical_export.dart';
 import '../../core/formatters.dart';
 import '../../viewmodels/report_viewmodel.dart';
 
@@ -13,8 +15,27 @@ class ReportsScreen extends ConsumerWidget {
     final sel = ref.watch(reportSelectionProvider);
     final dataAsync = ref.watch(reportDataProvider);
 
+    final csvKey = GlobalKey();
+    final icalKey = GlobalKey();
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Auswertung')),
+      appBar: AppBar(
+        title: const Text('Auswertung'),
+        actions: [
+          IconButton(
+            key: icalKey,
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: 'Als iCal exportieren',
+            onPressed: () => _exportIcal(context, ref, icalKey),
+          ),
+          IconButton(
+            key: csvKey,
+            icon: const Icon(Icons.ios_share),
+            tooltip: 'Als CSV exportieren',
+            onPressed: () => _exportCsv(context, ref, csvKey),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           _PeriodToggle(period: sel.period),
@@ -34,6 +55,49 @@ class ReportsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _exportCsv(BuildContext context, WidgetRef ref, GlobalKey key) async {
+    await _runExport(
+      context,
+      () {
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+        return ref.read(csvExportProvider).exportEntries(sharePositionOrigin: origin);
+      },
+      successMessage: 'CSV erfolgreich geteilt',
+    );
+  }
+
+  Future<void> _exportIcal(BuildContext context, WidgetRef ref, GlobalKey key) async {
+    await _runExport(
+      context,
+      () {
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+        return ref.read(icalExportProvider).exportEntries(sharePositionOrigin: origin);
+      },
+      successMessage: 'Kalender-Export erfolgreich geteilt',
+    );
+  }
+
+  Future<void> _runExport(
+    BuildContext context,
+    Future<String> Function() export, {
+    required String successMessage,
+  }) async {
+    try {
+      final status = await export();
+      if (!context.mounted) return;
+      if (status == 'shared') {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(successMessage)));
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Export fehlgeschlagen: $e')));
+    }
   }
 }
 
@@ -99,6 +163,12 @@ class _Report extends StatelessWidget {
           const SizedBox(height: 12),
           _TargetCard(data: data),
         ],
+        if (data.holidayCount > 0 || data.absenceCount > 0) ...[
+          const SizedBox(height: 8),
+          _DeductionBadge(
+              holidayCount: data.holidayCount,
+              absenceCount: data.absenceCount),
+        ],
         const SizedBox(height: 24),
         _SectionTitle('Verteilung'),
         const SizedBox(height: 12),
@@ -137,14 +207,17 @@ class _TargetCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final target = data.targetDuration!;
     final frac = data.targetFraction ?? 0.0;
+    final over = frac > 1.0;
     final reached = frac >= 1.0;
 
     final remaining = target - data.total;
-    final over = data.total - target;
+    final excess = data.total - target;
 
-    // Reached is positive/green; still-open is neutral primary. Always paired
-    // with text + icon, never colour alone.
-    final barColor = reached ? Colors.green.shade700 : scheme.primary;
+    final barColor = over
+        ? Colors.red.shade700
+        : reached
+            ? Colors.green.shade700
+            : scheme.primary;
     final pct = (frac * 100).round();
 
     return Container(
@@ -159,9 +232,13 @@ class _TargetCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                reached ? Icons.check_circle : Icons.flag_outlined,
+                over
+                    ? Icons.warning_amber_rounded
+                    : reached
+                        ? Icons.check_circle
+                        : Icons.flag_outlined,
                 size: 18,
-                color: reached ? Colors.green.shade700 : scheme.onSurfaceVariant,
+                color: barColor,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -188,19 +265,22 @@ class _TargetCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: frac.clamp(0.0, 1.0),
               minHeight: 10,
-              backgroundColor: scheme.primary.withValues(alpha: 0.12),
+              backgroundColor: barColor.withValues(alpha: 0.12),
               valueColor: AlwaysStoppedAnimation(barColor),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            reached
+            over
                 ? '${formatDuration(data.total)} von ${formatDuration(target)}'
-                    ' · ${formatDuration(over)} über dem Soll'
-                : '${formatDuration(data.total)} von ${formatDuration(target)}'
-                    ' · noch ${formatDuration(remaining)}',
+                    ' · ${formatDuration(excess)} über dem Soll'
+                : reached
+                    ? '${formatDuration(data.total)} von ${formatDuration(target)}'
+                        ' · Ziel erreicht'
+                    : '${formatDuration(data.total)} von ${formatDuration(target)}'
+                        ' · noch ${formatDuration(remaining)}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                  color: over ? Colors.red.shade700 : scheme.onSurfaceVariant,
                 ),
           ),
         ],
@@ -470,6 +550,39 @@ class _Empty extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DeductionBadge extends StatelessWidget {
+  final int holidayCount;
+  final int absenceCount;
+  const _DeductionBadge(
+      {required this.holidayCount, required this.absenceCount});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final parts = <String>[];
+    if (holidayCount > 0) {
+      parts.add(
+          '$holidayCount ${holidayCount == 1 ? 'Feiertag' : 'Feiertage'}');
+    }
+    if (absenceCount > 0) {
+      parts.add(
+          '$absenceCount ${absenceCount == 1 ? 'Abwesenheit' : 'Abwesenheiten'}');
+    }
+    return Row(
+      children: [
+        Icon(Icons.info_outline, size: 14, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Text(
+          '${parts.join(' + ')} vom Soll abgezogen',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+        ),
+      ],
     );
   }
 }
