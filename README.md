@@ -1,17 +1,56 @@
-# lehrerzeit
+# Lehrerzeit
 
-A new Flutter project.
+A Flutter time-tracking app for teachers — log working hours, track absences, and generate reports across iOS and Android.
+
+## Features
+
+- **Timer** — start/stop a running timer, assign entries to categories
+- **Entries** — browse and manage time entries; log absence days
+- **Reports** — weekly and monthly Soll/Ist comparisons with charts
+- **Settings** — manage categories, set weekly target hours, configure NFC tokens
+- **NFC** — tap an NFC tag to start/stop the timer
+- **Exports** — share entries as CSV or iCal
+- **Notifications** — Live Activity / timer notification while tracking
+- **Siri Intents** — start and stop the timer via Siri or Shortcuts
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Flutter 3 / Dart |
+| State management | Riverpod |
+| Database | Drift (SQLite) |
+| Navigation | go_router |
+| Notifications | flutter_local_notifications |
+| NFC | nfc_manager |
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+```bash
+# Install dependencies
+flutter pub get
 
-A few resources to get you started if this is your first Flutter project:
+# Generate Drift database code
+dart run build_runner build
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+# Run on a connected device or simulator
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Project Structure
+
+```
+lib/
+  core/          # Services: NFC, notifications, exports, public holidays
+  data/          # Drift database, DAOs, models
+  domain/        # Business logic
+  ui/            # Screens: start, entries, reports, settings
+  viewmodels/    # Riverpod providers / view models
+  main.dart
+```
+
+## Requirements
+
+- Flutter SDK ≥ 3.14 / Dart SDK ≥ 3.14
+- iOS 16+ or Android API 21+
+- For NFC features: a device with NFC hardware
