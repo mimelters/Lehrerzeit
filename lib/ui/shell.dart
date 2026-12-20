@@ -10,10 +10,19 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       body: shell,
       bottomNavigationBar: NavigationBar(
+        // Compact labels so that "Einstellungen" fits next to four other tabs.
+        labelTextStyle: WidgetStatePropertyAll(
+          Theme.of(context)
+              .textTheme
+              .labelMedium
+              ?.copyWith(fontSize: 11, letterSpacing: 0),
+        ),
         selectedIndex: shell.currentIndex,
         onDestinationSelected: shell.goBranch,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.timer), label: 'Start'),
+          NavigationDestination(
+              icon: Icon(Icons.checklist), label: 'Aufgaben'),
           NavigationDestination(icon: Icon(Icons.list), label: 'Einträge'),
           NavigationDestination(
               icon: Icon(Icons.bar_chart), label: 'Auswertung'),

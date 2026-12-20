@@ -72,10 +72,7 @@ class CategoryPresetViewModel extends AsyncNotifier<CategoryPreset> {
   Future<CategoryPreset> build() async {
     final raw =
         await ref.watch(dbProvider).settingsDao.get(categoryPresetKey);
-    if (raw == CategoryPreset.sapEducation.name) {
-      return CategoryPreset.sapEducation;
-    }
-    return CategoryPreset.lehrer;
+    return CategoryPreset.values.asNameMap()[raw] ?? CategoryPreset.lehrer;
   }
 
   Future<void> set(CategoryPreset preset) async {

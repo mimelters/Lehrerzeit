@@ -9,15 +9,24 @@ import '../data/database.dart';
 class TimerState {
   final TimeEntry? runningEntry;
   final Category? runningCategory;
+  final Task? runningTask;
   final Duration elapsed;
 
   const TimerState({
     this.runningEntry,
     this.runningCategory,
+    this.runningTask,
     this.elapsed = Duration.zero,
   });
 
   bool get isRunning => runningEntry != null;
+
+  /// Name for the notification and live activity, including the task if any.
+  String? get activityName {
+    final category = runningCategory?.name;
+    if (category == null || runningTask == null) return category;
+    return '$category · ${runningTask!.name}';
+  }
 }
 
 class TimerViewModel extends Notifier<TimerState> {
@@ -46,12 +55,9 @@ class TimerViewModel extends Notifier<TimerState> {
         await _db.entryDao.updateEntry(
           TimeEntriesCompanion(
             id: Value(orphan.id),
-            categoryId: Value(orphan.categoryId),
-            startTime: Value(orphan.startTime),
             endTime: Value(now),
             durationSeconds: Value(now.difference(orphan.startTime).inSeconds),
             isRunning: const Value(false),
-            entryType: const Value('auto'),
           ),
         );
       }
@@ -59,26 +65,68 @@ class TimerViewModel extends Notifier<TimerState> {
 
     final running = allRunning.isEmpty ? null : allRunning.first;
     if (running != null) {
-      final category = await (_db.select(_db.categories)
-            ..where((c) => c.id.equals(running.categoryId)))
-          .getSingleOrNull();
-      state = TimerState(
-        runningEntry: running,
-        runningCategory: category,
-        elapsed: DateTime.now().difference(running.startTime),
-      );
+      state = await _stateFor(running);
       _startTicker();
       _startNotificationTicker();
-      if (category != null) {
+      final name = state.activityName;
+      if (name != null) {
         await startLiveActivity(
-          categoryName: category.name,
+          categoryName: name,
           startTime: running.startTime,
         );
       }
     }
   }
 
-  Future<void> start(Category category) async {
+  Future<TimerState> _stateFor(TimeEntry entry) async {
+    final category = await (_db.select(_db.categories)
+          ..where((c) => c.id.equals(entry.categoryId)))
+        .getSingleOrNull();
+    final taskId = entry.taskId;
+    final task = taskId == null ? null : await _db.taskDao.getById(taskId);
+    return TimerState(
+      runningEntry: entry,
+      runningCategory: category,
+      runningTask: task,
+      elapsed: DateTime.now().difference(entry.startTime),
+    );
+  }
+
+  /// Reloads the running entry with its category and task after one of them
+  /// was changed elsewhere.
+  Future<void> refresh() async {
+    final id = state.runningEntry?.id;
+    if (id == null) return;
+    final entry = await (_db.select(_db.timeEntries)
+          ..where((e) => e.id.equals(id)))
+        .getSingleOrNull();
+    if (entry == null || !entry.isRunning) return;
+    final fresh = await _stateFor(entry);
+    // The timer may have been stopped or switched in the meantime.
+    if (state.runningEntry?.id != id) return;
+
+    final nameChanged = fresh.activityName != state.activityName;
+    state = fresh;
+    final name = fresh.activityName;
+    if (nameChanged && name != null) {
+      await showTimerNotification(categoryName: name, elapsed: fresh.elapsed);
+      await startLiveActivity(categoryName: name, startTime: entry.startTime);
+    }
+  }
+
+  /// Books the running entry to [task], or to no task when null. Ignored if
+  /// the task does not belong to the running category.
+  Future<void> assignTask(Task? task) async {
+    final entry = state.runningEntry;
+    if (entry == null) return;
+    if (task != null && task.categoryId != entry.categoryId) return;
+    await _db.entryDao.updateEntry(
+      TimeEntriesCompanion(id: Value(entry.id), taskId: Value(task?.id)),
+    );
+    await refresh();
+  }
+
+  Future<void> start(Category category, {Task? task}) async {
     // Stop both the in-memory entry and any DB-level orphan before starting.
     await stop();
 
@@ -90,12 +138,9 @@ class TimerViewModel extends Notifier<TimerState> {
       await _db.entryDao.updateEntry(
         TimeEntriesCompanion(
           id: Value(orphan.id),
-          categoryId: Value(orphan.categoryId),
-          startTime: Value(orphan.startTime),
           endTime: Value(now),
           durationSeconds: Value(now.difference(orphan.startTime).inSeconds),
           isRunning: const Value(false),
-          entryType: const Value('auto'),
         ),
       );
     }
@@ -103,6 +148,7 @@ class TimerViewModel extends Notifier<TimerState> {
     final id = await _db.entryDao.insertEntry(
       TimeEntriesCompanion(
         categoryId: Value(category.id),
+        taskId: Value(task?.id),
         startTime: Value(DateTime.now()),
         isRunning: const Value(true),
         entryType: const Value('auto'),
@@ -115,16 +161,18 @@ class TimerViewModel extends Notifier<TimerState> {
     state = TimerState(
       runningEntry: entry,
       runningCategory: category,
+      runningTask: task,
       elapsed: Duration.zero,
     );
+    final name = state.activityName!;
     _startTicker();
     _startNotificationTicker();
     await showTimerNotification(
-      categoryName: category.name,
+      categoryName: name,
       elapsed: Duration.zero,
     );
     await startLiveActivity(
-      categoryName: category.name,
+      categoryName: name,
       startTime: entry.startTime,
     );
   }
@@ -147,12 +195,9 @@ class TimerViewModel extends Notifier<TimerState> {
     await _db.entryDao.updateEntry(
       TimeEntriesCompanion(
         id: Value(running.id),
-        categoryId: Value(running.categoryId),
-        startTime: Value(running.startTime),
         endTime: Value(now),
         durationSeconds: Value(duration.inSeconds),
         isRunning: const Value(false),
-        entryType: const Value('auto'),
       ),
     );
     state = const TimerState();
@@ -187,10 +232,7 @@ class TimerViewModel extends Notifier<TimerState> {
     await _db.entryDao.updateEntry(
       TimeEntriesCompanion(
         id: Value(entry.id),
-        categoryId: Value(entry.categoryId),
         startTime: Value(newStart),
-        isRunning: const Value(true),
-        entryType: Value(entry.entryType),
       ),
     );
     final updated = await (_db.select(_db.timeEntries)
@@ -199,11 +241,13 @@ class TimerViewModel extends Notifier<TimerState> {
     state = TimerState(
       runningEntry: updated,
       runningCategory: state.runningCategory,
+      runningTask: state.runningTask,
       elapsed: DateTime.now().difference(newStart),
     );
-    if (state.runningCategory != null) {
+    final name = state.activityName;
+    if (name != null) {
       await startLiveActivity(
-        categoryName: state.runningCategory!.name,
+        categoryName: name,
         startTime: newStart,
       );
     }
@@ -218,6 +262,7 @@ class TimerViewModel extends Notifier<TimerState> {
         state = TimerState(
           runningEntry: entry,
           runningCategory: state.runningCategory,
+          runningTask: state.runningTask,
           elapsed: DateTime.now().difference(entry.startTime),
         );
       }
@@ -228,9 +273,10 @@ class TimerViewModel extends Notifier<TimerState> {
     _notificationTicker?.cancel();
     _notificationTicker = Timer.periodic(const Duration(seconds: 10), (_) {
       final s = state;
-      if (s.runningCategory != null) {
+      final name = s.activityName;
+      if (name != null) {
         showTimerNotification(
-          categoryName: s.runningCategory!.name,
+          categoryName: name,
           elapsed: s.elapsed,
         );
       }

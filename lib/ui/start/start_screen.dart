@@ -6,7 +6,10 @@ import '../../core/nfc_service.dart';
 import '../../data/database.dart';
 import '../../viewmodels/timer_viewmodel.dart';
 import '../../viewmodels/category_viewmodel.dart';
+import '../tasks/task_editor_sheet.dart';
+import '../tasks/task_progress_row.dart';
 import 'category_picker_sheet.dart';
+import 'task_picker_sheet.dart';
 
 class StartScreen extends ConsumerStatefulWidget {
   const StartScreen({super.key});
@@ -142,14 +145,80 @@ class _TimerCard extends StatelessWidget {
           ),
           if (timer.isRunning && timer.runningEntry != null) ...[
             const SizedBox(height: 12),
-            _StartTimeChip(
-              startTime: timer.runningEntry!.startTime,
-              color: color,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _StartTimeChip(
+                  startTime: timer.runningEntry!.startTime,
+                  color: color,
+                ),
+                if (cat != null)
+                  _TaskChip(
+                      category: cat, task: timer.runningTask, color: color),
+              ],
             ),
+            if (timer.runningTask?.totalCount != null)
+              TaskProgressRow(task: timer.runningTask!, color: color),
           ],
         ],
       ),
     );
+  }
+}
+
+class _TaskChip extends ConsumerWidget {
+  final Category category;
+  final Task? task;
+  final Color color;
+  const _TaskChip({
+    required this.category,
+    required this.task,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ActionChip(
+      avatar: Icon(task == null ? Icons.add_task : Icons.task_alt,
+          size: 14, color: color),
+      label: Text(task?.name ?? 'Aufgabe wählen',
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontSize: 12)),
+      backgroundColor: color.withValues(alpha: 0.08),
+      side: BorderSide(color: color.withValues(alpha: 0.3)),
+      visualDensity: VisualDensity.compact,
+      onPressed: () => _pickTask(context, ref),
+    );
+  }
+
+  Future<void> _pickTask(BuildContext context, WidgetRef ref) async {
+    // Read up front: this chip disappears if the timer is stopped meanwhile.
+    final timer = ref.read(timerProvider.notifier);
+    final pick = await showModalBottomSheet<TaskPick>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) =>
+          TaskPickerSheet(category: category, selectedId: task?.id),
+    );
+    if (pick == null) return;
+    if (!pick.create) {
+      await timer.assignTask(pick.task);
+      return;
+    }
+    if (!context.mounted) return;
+    final created = await showModalBottomSheet<Task>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => TaskEditorSheet(
+        categories: [category],
+        initialCategoryId: category.id,
+      ),
+    );
+    if (created != null) await timer.assignTask(created);
   }
 }
 

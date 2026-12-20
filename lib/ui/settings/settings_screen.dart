@@ -12,6 +12,12 @@ import '../../viewmodels/settings_viewmodel.dart';
 import 'category_editor_sheet.dart';
 import 'nfc_tokens_screen.dart';
 
+String _presetLabel(CategoryPreset preset) => switch (preset) {
+      CategoryPreset.lehrer => 'Lehrer',
+      CategoryPreset.sapEducation => 'Erwachsenenbildung',
+      CategoryPreset.studierende => 'Studierende',
+    };
+
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -228,12 +234,16 @@ class _CategoryRow extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final count = await ref.read(categoryProvider.notifier).entryCount(
-          category.id,
-        );
+    final vm = ref.read(categoryProvider.notifier);
+    final entries = await vm.entryCount(category.id);
+    final tasks = await vm.taskCount(category.id);
     if (!context.mounted) return;
 
-    if (count > 0) {
+    if (entries + tasks > 0) {
+      final usage = [
+        if (entries > 0) '$entries ${entries == 1 ? 'Buchung' : 'Buchungen'}',
+        if (tasks > 0) '$tasks ${tasks == 1 ? 'Aufgabe' : 'Aufgaben'}',
+      ].join(' und ');
       final allCats = ref.read(categoryProvider).value ?? [];
       final others = allCats.where((c) => c.id != category.id).toList();
       if (!context.mounted) return;
@@ -247,8 +257,7 @@ class _CategoryRow extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '„${category.name}" hat $count '
-                '${count == 1 ? 'Buchung' : 'Buchungen'}. '
+                '„${category.name}" hat $usage. '
                 'Auf welche Kategorie sollen sie umgebucht werden?',
               ),
               const SizedBox(height: 12),
@@ -289,8 +298,7 @@ class _CategoryRow extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '$count ${count == 1 ? 'Buchung' : 'Buchungen'} nach '
-              '„${target.name}" umgebucht.',
+              '$usage nach „${target.name}" umgebucht.',
             ),
           ),
         );
@@ -337,9 +345,7 @@ class _CategoryPresetTile extends ConsumerWidget {
         child: Icon(Icons.category_outlined, color: scheme.primary),
       ),
       title: const Text('Kategorie-Vorlage'),
-      subtitle: Text(
-        preset == CategoryPreset.sapEducation ? 'SAP Education' : 'Lehrer',
-      ),
+      subtitle: Text(_presetLabel(preset)),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _pick(context, ref, preset),
     );
@@ -355,33 +361,23 @@ class _CategoryPresetTile extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text(
-              'Bestehende Kategorien ohne Buchungen werden ersetzt. '
-              'Kategorien mit Buchungen bleiben erhalten.',
+              'Bestehende Kategorien ohne Buchungen und Aufgaben werden '
+              'ersetzt. Alle anderen bleiben erhalten.',
               style: Theme.of(ctx).textTheme.bodySmall,
             ),
           ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, CategoryPreset.lehrer),
-            child: Row(
-              children: [
-                const Expanded(child: Text('Lehrer')),
-                if (current == CategoryPreset.lehrer)
-                  Icon(Icons.check,
-                      color: Theme.of(ctx).colorScheme.primary, size: 20),
-              ],
+          for (final preset in CategoryPreset.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, preset),
+              child: Row(
+                children: [
+                  Expanded(child: Text(_presetLabel(preset))),
+                  if (current == preset)
+                    Icon(Icons.check,
+                        color: Theme.of(ctx).colorScheme.primary, size: 20),
+                ],
+              ),
             ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, CategoryPreset.sapEducation),
-            child: Row(
-              children: [
-                const Expanded(child: Text('SAP Education')),
-                if (current == CategoryPreset.sapEducation)
-                  Icon(Icons.check,
-                      color: Theme.of(ctx).colorScheme.primary, size: 20),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -393,9 +389,8 @@ class _CategoryPresetTile extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Vorlage wechseln?'),
         content: Text(
-          'Kategorie-Vorlage auf '
-          '"${picked == CategoryPreset.sapEducation ? 'SAP Education' : 'Lehrer'}" '
-          'wechseln? Kategorien ohne Buchungen werden ersetzt.',
+          'Kategorie-Vorlage auf "${_presetLabel(picked)}" wechseln? '
+          'Kategorien ohne Buchungen und Aufgaben werden ersetzt.',
         ),
         actions: [
           TextButton(
