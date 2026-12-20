@@ -14,7 +14,7 @@ import 'nfc_tokens_screen.dart';
 
 String _presetLabel(CategoryPreset preset) => switch (preset) {
       CategoryPreset.lehrer => 'Lehrer',
-      CategoryPreset.sapEducation => 'Lehrererwachsenbildung',
+      CategoryPreset.sapEducation => 'Erwachsenenbildung',
       CategoryPreset.studierende => 'Studierende',
     };
 
