@@ -26,7 +26,7 @@ void main() {
   testWidgets('boots on Start tab with seeded categories', (tester) async {
     await pumpApp(tester);
 
-    expect(find.text('Time Tracking'), findsOneWidget);
+    expect(find.text('Lehrerzeit'), findsOneWidget);
     expect(find.text('Starten'), findsOneWidget);
     // Default categories seeded on first launch, incl. the custom one.
     expect(find.text('Unterricht'), findsOneWidget);

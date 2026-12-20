@@ -57,7 +57,7 @@ class _TimeTrackingAppState extends ConsumerState<TimeTrackingApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Time Tracking',
+      title: 'Lehrerzeit',
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       locale: const Locale('de', 'DE'),

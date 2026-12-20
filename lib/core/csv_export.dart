@@ -46,12 +46,12 @@ class CsvExportService {
   Future<String> exportEntries({Rect? sharePositionOrigin}) async {
     final csv = await buildCsv();
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/timetracking_export.csv');
+    final file = File('${dir.path}/lehrerzeit_export.csv');
     await file.writeAsString(csv);
 
     final result = await Share.shareXFiles(
       [XFile(file.path, mimeType: 'text/csv')],
-      subject: 'Time Tracking Export',
+      subject: 'Lehrerzeit Export',
       sharePositionOrigin: sharePositionOrigin,
     );
 

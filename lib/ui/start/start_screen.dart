@@ -52,7 +52,7 @@ class _StartScreenState extends ConsumerState<StartScreen> {
     final categoriesAsync = ref.watch(categoryProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Time Tracking')),
+      appBar: AppBar(title: const Text('Lehrerzeit')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

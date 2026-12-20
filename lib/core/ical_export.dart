@@ -17,7 +17,7 @@ class ICalExportService {
     final buf = StringBuffer();
     buf.writeln('BEGIN:VCALENDAR');
     buf.writeln('VERSION:2.0');
-    buf.writeln('PRODID:-//Time Tracking//Time Tracking//DE');
+    buf.writeln('PRODID:-//Lehrerzeit//Lehrerzeit//DE');
     buf.writeln('CALSCALE:GREGORIAN');
     buf.writeln('METHOD:PUBLISH');
 
@@ -50,12 +50,12 @@ class ICalExportService {
     buf.writeln('END:VCALENDAR');
 
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/timetracking_export.ics');
+    final file = File('${dir.path}/lehrerzeit_export.ics');
     await file.writeAsString(buf.toString());
 
     final result = await Share.shareXFiles(
       [XFile(file.path, mimeType: 'text/calendar')],
-      subject: 'Time Tracking Kalender-Export',
+      subject: 'Lehrerzeit Kalender-Export',
       sharePositionOrigin: sharePositionOrigin,
     );
 
