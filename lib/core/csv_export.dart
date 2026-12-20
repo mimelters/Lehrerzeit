@@ -12,11 +12,14 @@ class CsvExportService {
   final AppDatabase _db;
   CsvExportService(this._db);
 
-  Future<String> exportEntries({Rect? sharePositionOrigin}) async {
+  /// All bookings and absences as CSV text.
+  Future<String> buildCsv() async {
     final entries = await _db.entryDao.watchCompletedWithCategory().first;
     final absences = await _db.absenceDao.watchAll().first;
 
-    final buf = StringBuffer();
+    // The byte order mark makes Excel read the file as UTF-8; without it,
+    // umlauts are garbled.
+    final buf = StringBuffer('\uFEFF');
     buf.writeln('Typ;Datum;Beginn;Ende;Dauer (min);Kategorie;Notiz;Aufgabe');
 
     for (final e in entries) {
@@ -37,9 +40,14 @@ class CsvExportService {
       buf.writeln('Abwesenheit;$date;;;;$type;$note;');
     }
 
+    return buf.toString();
+  }
+
+  Future<String> exportEntries({Rect? sharePositionOrigin}) async {
+    final csv = await buildCsv();
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/timetracking_export.csv');
-    await file.writeAsString(buf.toString());
+    await file.writeAsString(csv);
 
     final result = await Share.shareXFiles(
       [XFile(file.path, mimeType: 'text/csv')],
