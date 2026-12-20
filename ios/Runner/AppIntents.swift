@@ -11,20 +11,20 @@ actor PendingIntentStore {
 }
 
 struct StartTimerIntent: AppIntent {
-    static var title: LocalizedStringResource = "Time Tracking starten"
-    static var description = IntentDescription("Öffnet Time Tracking zum Starten einer Zeitmessung.")
+    static var title: LocalizedStringResource = "Lehrerzeit starten"
+    static var description = IntentDescription("Öffnet Lehrerzeit zum Starten einer Zeitmessung.")
 
     static var openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         await PendingIntentStore.shared.set("start")
-        return .result(dialog: "Time Tracking wird geöffnet.")
+        return .result(dialog: "Lehrerzeit wird geöffnet.")
     }
 }
 
 struct StopTimerIntent: AppIntent {
-    static var title: LocalizedStringResource = "Time Tracking stoppen"
-    static var description = IntentDescription("Stoppt die laufende Zeitmessung in Time Tracking.")
+    static var title: LocalizedStringResource = "Lehrerzeit stoppen"
+    static var description = IntentDescription("Stoppt die laufende Zeitmessung in Lehrerzeit.")
 
     static var openAppWhenRun: Bool = true
 

@@ -3,7 +3,7 @@ import Foundation
 
 struct StartTimerIntent: AppIntent {
     static var title: LocalizedStringResource = "Tätigkeit starten"
-    static var description = IntentDescription("Startet eine Zeitmessung in Time Tracking.")
+    static var description = IntentDescription("Startet eine Zeitmessung in Lehrerzeit.")
 
     // Opens the main app — the app reads the category from the intent via URL.
     static var openAppWhenRun: Bool = true
@@ -12,17 +12,17 @@ struct StartTimerIntent: AppIntent {
     var categoryName: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Starte \(\.$categoryName) in Time Tracking")
+        Summary("Starte \(\.$categoryName) in Lehrerzeit")
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        return .result(dialog: "Starte \(categoryName) in Time Tracking.")
+        return .result(dialog: "Starte \(categoryName) in Lehrerzeit.")
     }
 }
 
 struct StopTimerIntent: AppIntent {
     static var title: LocalizedStringResource = "Zeitmessung stoppen"
-    static var description = IntentDescription("Stoppt die laufende Zeitmessung in Time Tracking.")
+    static var description = IntentDescription("Stoppt die laufende Zeitmessung in Lehrerzeit.")
 
     static var openAppWhenRun: Bool = true
 
@@ -37,7 +37,7 @@ struct TimeTrackingShortcuts: AppShortcutsProvider {
             intent: StartTimerIntent(),
             phrases: [
                 "Starte \(\.$categoryName) in \(.applicationName)",
-                "Starte \(\.$categoryName) in Time Tracking",
+                "Starte \(\.$categoryName) in Lehrerzeit",
                 "Start \(\.$categoryName) in \(.applicationName)",
             ],
             shortTitle: "Tätigkeit starten",
@@ -46,7 +46,7 @@ struct TimeTrackingShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: StopTimerIntent(),
             phrases: [
-                "Stoppe Time Tracking",
+                "Stoppe Lehrerzeit",
                 "Stoppe \(.applicationName)",
                 "Stop \(.applicationName)",
             ],
