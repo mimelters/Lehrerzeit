@@ -5,6 +5,7 @@ import '../../core/category_icons.dart';
 import '../../core/formatters.dart';
 import '../../data/database.dart';
 import '../../viewmodels/entry_viewmodel.dart';
+import '../../viewmodels/task_viewmodel.dart';
 
 class ManualEntrySheet extends ConsumerStatefulWidget {
   final List<Category> categories;
@@ -22,6 +23,7 @@ class ManualEntrySheet extends ConsumerStatefulWidget {
 
 class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
   late int _categoryId;
+  int? _taskId;
   late DateTime _date;
   late TimeOfDay _start;
   late TimeOfDay _end;
@@ -36,6 +38,7 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
     final e = widget.existing;
     if (e != null) {
       _categoryId = e.categoryId;
+      _taskId = e.taskId;
       _date = dayKey(e.startTime);
       _start = TimeOfDay.fromDateTime(e.startTime);
       _end = TimeOfDay.fromDateTime(e.endTime ?? e.startTime);
@@ -88,6 +91,7 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
       await controller.edit(
         original: widget.existing!,
         categoryId: _categoryId,
+        taskId: _taskId,
         start: _startDt,
         end: _endDt,
         note: note,
@@ -95,6 +99,7 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
     } else {
       await controller.add(
         categoryId: _categoryId,
+        taskId: _taskId,
         start: _startDt,
         end: _endDt,
         note: note,
@@ -151,8 +156,12 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
                         ),
                       ))
                   .toList(),
-              onChanged: (v) => setState(() => _categoryId = v!),
+              onChanged: (v) => setState(() {
+                if (v != _categoryId) _taskId = null;
+                _categoryId = v!;
+              }),
             ),
+            ..._taskField(),
             const SizedBox(height: 16),
             _PickerTile(
               icon: Icons.calendar_today,
@@ -227,6 +236,38 @@ class _ManualEntrySheetState extends ConsumerState<ManualEntrySheet> {
         ),
       ),
     );
+  }
+
+  /// Task dropdown; hidden when the category has no tasks to choose from.
+  List<Widget> _taskField() {
+    final all = ref.watch(tasksProvider).value ?? [];
+    final choices = openTasks(all, categoryId: _categoryId);
+    // An already assigned task stays selectable after it was completed.
+    if (!choices.any((t) => t.task.id == _taskId)) {
+      choices.addAll(all.where((t) => t.task.id == _taskId));
+    }
+    if (choices.isEmpty) return const [];
+    return [
+      const SizedBox(height: 16),
+      DropdownButtonFormField<int?>(
+        key: ValueKey('task-$_categoryId'),
+        initialValue: _taskId,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Aufgabe (optional)',
+          border: OutlineInputBorder(),
+        ),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Ohne Aufgabe')),
+          for (final t in choices)
+            DropdownMenuItem(
+              value: t.task.id,
+              child: Text(t.task.name, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (v) => setState(() => _taskId = v),
+      ),
+    ];
   }
 
   Future<void> _pickDate() async {

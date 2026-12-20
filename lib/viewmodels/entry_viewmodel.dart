@@ -23,6 +23,7 @@ class ManualEntryController {
 
   Future<void> add({
     required int categoryId,
+    int? taskId,
     required DateTime start,
     required DateTime end,
     String? note,
@@ -30,6 +31,7 @@ class ManualEntryController {
     await _db.entryDao.insertEntry(
       TimeEntriesCompanion(
         categoryId: Value(categoryId),
+        taskId: Value(taskId),
         startTime: Value(start),
         endTime: Value(end),
         durationSeconds: Value(end.difference(start).inSeconds),
@@ -43,6 +45,7 @@ class ManualEntryController {
   Future<void> edit({
     required TimeEntry original,
     required int categoryId,
+    int? taskId,
     required DateTime start,
     required DateTime end,
     String? note,
@@ -51,6 +54,7 @@ class ManualEntryController {
       TimeEntriesCompanion(
         id: Value(original.id),
         categoryId: Value(categoryId),
+        taskId: Value(taskId),
         startTime: Value(start),
         endTime: Value(end),
         durationSeconds: Value(end.difference(start).inSeconds),

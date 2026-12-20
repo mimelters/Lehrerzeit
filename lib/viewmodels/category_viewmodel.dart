@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database.dart';
+import 'timer_viewmodel.dart';
 
 class CategoryViewModel extends AsyncNotifier<List<Category>> {
   @override
@@ -53,20 +54,31 @@ class CategoryViewModel extends AsyncNotifier<List<Category>> {
     ref.invalidateSelf();
   }
 
-  /// Number of time entries referencing this category. Deletion is blocked
-  /// while > 0 because entries reference categories with ON DELETE RESTRICT.
+  /// Number of time entries referencing this category. A category may only be
+  /// deleted directly when both this and [taskCount] are 0.
   Future<int> entryCount(int id) => _db.entryDao.countForCategory(id);
+
+  /// Number of tasks (open and completed) in this category.
+  Future<int> taskCount(int id) => _db.taskDao.countForCategory(id);
 
   Future<void> delete(int id) async {
     await _db.categoryDao.deleteById(id);
     ref.invalidateSelf();
   }
 
-  /// Reassigns all entries from [fromId] to [toId], then deletes [fromId].
+  /// Moves all entries and tasks from [fromId] to [toId], then deletes
+  /// [fromId].
   Future<void> reassignAndDelete(int fromId, int toId) async {
-    await _db.entryDao.reassignCategory(fromId, toId);
-    await _db.categoryDao.deleteById(fromId);
+    await _db.transaction(() async {
+      await _db.entryDao.reassignCategory(fromId, toId);
+      await _db.taskDao.reassignCategory(fromId, toId);
+      await _db.categoryDao.deleteById(fromId);
+    });
     ref.invalidateSelf();
+    // The running entry may have moved to the other category.
+    if (ref.read(timerProvider.exists)) {
+      await ref.read(timerProvider.notifier).refresh();
+    }
   }
 
   Future<void> reorder(int oldIndex, int newIndex) async {

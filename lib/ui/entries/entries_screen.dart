@@ -230,6 +230,7 @@ class _EntryTile extends ConsumerWidget {
           ],
         ),
         subtitle: Text(
+          '${data.task != null ? '${data.task!.name}\n' : ''}'
           '${formatTime(entry.startTime)}–'
           '${entry.endTime != null ? formatTime(entry.endTime!) : '?'}'
           '${entry.note != null && entry.note!.isNotEmpty ? '  ·  ${entry.note}' : ''}',

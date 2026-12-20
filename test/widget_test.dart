@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:lehrerzeit/data/database.dart';
 import 'package:lehrerzeit/main.dart';
@@ -48,6 +49,51 @@ void main() {
     // Stop to cancel the periodic ticker before the test ends.
     await tester.tap(find.text('Stopp'));
     await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('a new task can be created and counted from the timer card',
+      (tester) async {
+    final db = await pumpApp(tester);
+
+    await tester.tap(find.text('Korrekturen'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text('Aufgabe wählen'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Neue Aufgabe'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Name'), 'LK1 Klausur 1');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Anzahl (optional)'), '28');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Hinzufügen'));
+    await tester.tap(find.text('Hinzufügen'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('LK1 Klausur 1'), findsOneWidget);
+    expect(find.text('0 / 28'), findsOneWidget);
+    await tester.tap(find.byTooltip('Eins mehr'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1 / 28'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Stopp'));
+    await tester.tap(find.text('Stopp'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final rows = await tester
+        .runAsync(() => db.entryDao.watchCompletedWithCategory().first);
+    expect(rows!.single.task?.name, 'LK1 Klausur 1');
+    // Let drift close the streams of the picker before the test ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('stopping the timer records an entry in the history',

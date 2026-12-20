@@ -28,7 +28,10 @@ class ICalExportService {
 
       final uid =
           '${start.millisecondsSinceEpoch}-${e.entry.id}@timetracking';
-      final summary = _escape(e.category.name);
+      final task = e.task;
+      final summary = _escape(task == null
+          ? e.category.name
+          : '${e.category.name}: ${task.name}');
       final description = e.entry.note != null && e.entry.note!.isNotEmpty
           ? 'DESCRIPTION:${_escape(e.entry.note!)}\r\n'
           : '';

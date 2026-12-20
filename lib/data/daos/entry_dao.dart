@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../database.dart';
 import '../models/categories.dart';
+import '../models/tasks.dart';
 import '../models/time_entries.dart';
 
 part 'entry_dao.g.dart';
@@ -9,10 +10,11 @@ part 'entry_dao.g.dart';
 class EntryWithCategory {
   final TimeEntry entry;
   final Category category;
-  const EntryWithCategory(this.entry, this.category);
+  final Task? task;
+  const EntryWithCategory(this.entry, this.category, [this.task]);
 }
 
-@DriftAccessor(tables: [TimeEntries, Categories])
+@DriftAccessor(tables: [TimeEntries, Categories, Tasks])
 class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
   EntryDao(super.db);
 
@@ -29,11 +31,13 @@ class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
           ..orderBy([(e) => OrderingTerm.desc(e.startTime)]))
         .join([
       innerJoin(categories, categories.id.equalsExp(timeEntries.categoryId)),
+      leftOuterJoin(tasks, tasks.id.equalsExp(timeEntries.taskId)),
     ]);
     return query.watch().map((rows) => rows
         .map((row) => EntryWithCategory(
               row.readTable(timeEntries),
               row.readTable(categories),
+              row.readTableOrNull(tasks),
             ))
         .toList());
   }
@@ -106,8 +110,14 @@ class EntryDao extends DatabaseAccessor<AppDatabase> with _$EntryDaoMixin {
   Future<int> insertEntry(TimeEntriesCompanion entry) =>
       into(timeEntries).insert(entry);
 
-  Future<bool> updateEntry(TimeEntriesCompanion entry) =>
-      update(timeEntries).replace(entry);
+  /// Writes only the columns present in [entry]; `id` is required. All other
+  /// columns (e.g. the task) keep their value.
+  Future<bool> updateEntry(TimeEntriesCompanion entry) async {
+    final rows = await (update(timeEntries)
+          ..where((e) => e.id.equals(entry.id.value)))
+        .write(entry);
+    return rows > 0;
+  }
 
   Future<int> deleteById(int id) =>
       (delete(timeEntries)..where((e) => e.id.equals(id))).go();

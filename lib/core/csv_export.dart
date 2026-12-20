@@ -17,7 +17,7 @@ class CsvExportService {
     final absences = await _db.absenceDao.watchAll().first;
 
     final buf = StringBuffer();
-    buf.writeln('Typ;Datum;Beginn;Ende;Dauer (min);Kategorie;Notiz');
+    buf.writeln('Typ;Datum;Beginn;Ende;Dauer (min);Kategorie;Notiz;Aufgabe');
 
     for (final e in entries) {
       final date = formatDate(e.entry.startTime);
@@ -26,14 +26,15 @@ class CsvExportService {
       final mins = (e.entry.durationSeconds ?? 0) ~/ 60;
       final cat = _escape(e.category.name);
       final note = _escape(e.entry.note ?? '');
-      buf.writeln('Zeiteintrag;$date;$start;$end;$mins;$cat;$note');
+      final task = _escape(e.task?.name ?? '');
+      buf.writeln('Zeiteintrag;$date;$start;$end;$mins;$cat;$note;$task');
     }
 
     for (final a in absences) {
       final date = formatDate(a.date);
       final type = _absenceLabel(a.absenceType);
       final note = _escape(a.note ?? '');
-      buf.writeln('Abwesenheit;$date;;;;$type;$note');
+      buf.writeln('Abwesenheit;$date;;;;$type;$note;');
     }
 
     final dir = await getTemporaryDirectory();
