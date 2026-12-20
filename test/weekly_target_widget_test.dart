@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:lehrerzeit/data/database.dart';
 import 'package:lehrerzeit/main.dart';
@@ -38,6 +38,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Other settings (e.g. Bundesland) also show "Nicht festgelegt", so look
+  // only inside the Wochenstunden tile.
+  Finder inWeeklyTargetTile(String text) => find.descendant(
+        of: find.widgetWithText(ListTile, 'Wochenstunden (Soll)'),
+        matching: find.text(text),
+      );
+
   // ── Einstellungen: Wochenstunden tile ──────────────────────────────────────
 
   group('WeeklyTarget settings tile', () {
@@ -46,7 +53,7 @@ void main() {
       await goToSettings(t);
 
       expect(find.text('Wochenstunden (Soll)'), findsOneWidget);
-      expect(find.text('Nicht festgelegt'), findsOneWidget);
+      expect(inWeeklyTargetTile('Nicht festgelegt'), findsOneWidget);
     });
 
     testWidgets('opens dialog on tap and saves a valid value', (t) async {
@@ -112,7 +119,7 @@ void main() {
       await t.tap(find.text('Abbrechen'));
       await t.pumpAndSettle();
 
-      expect(find.text('Nicht festgelegt'), findsOneWidget);
+      expect(inWeeklyTargetTile('Nicht festgelegt'), findsOneWidget);
       final hours = await container.read(weeklyTargetProvider.future);
       expect(hours, isNull);
     });
@@ -134,7 +141,7 @@ void main() {
       await t.tap(find.text('Löschen'));
       await t.pumpAndSettle();
 
-      expect(find.text('Nicht festgelegt'), findsOneWidget);
+      expect(inWeeklyTargetTile('Nicht festgelegt'), findsOneWidget);
       final hours = await container.read(weeklyTargetProvider.future);
       expect(hours, isNull);
     });
