@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -6,13 +9,26 @@ const _channelId = 'timer_running';
 const _stopActionId = 'stop';
 const _switchActionId = 'switch';
 
+/// Drawable in android/app/src/main/res/drawable, protected from resource
+/// shrinking by res/raw/keep.xml.
+const _androidIcon = 'ic_stat_timer';
+
 final _plugin = FlutterLocalNotificationsPlugin();
 const _liveActivityChannel = MethodChannel('com.lehrerzeit/live_activity');
 
 /// Called when the user taps Stop or Switch in the lock-screen notification.
 void Function(String actionId)? onNotificationAction;
 
+/// Never throws: the app must start even if notifications are unavailable.
 Future<void> initTimerNotifications() async {
+  try {
+    await _initPlugin();
+  } catch (e) {
+    debugPrint('Notification setup failed: $e');
+  }
+}
+
+Future<void> _initPlugin() async {
   final ios = DarwinInitializationSettings(
     requestAlertPermission: true,
     requestBadgePermission: false,
@@ -38,7 +54,10 @@ Future<void> initTimerNotifications() async {
   );
 
   await _plugin.initialize(
-    settings: InitializationSettings(iOS: ios),
+    settings: InitializationSettings(
+      android: const AndroidInitializationSettings(_androidIcon),
+      iOS: ios,
+    ),
     onDidReceiveNotificationResponse: (response) {
       final action = response.actionId;
       if (action != null) onNotificationAction?.call(action);
@@ -50,6 +69,20 @@ Future<void> initTimerNotifications() async {
       .resolvePlatformSpecificImplementation<
           IOSFlutterLocalNotificationsPlugin>()
       ?.requestPermissions(alert: true, badge: false, sound: false);
+
+  // Not awaited: the first frame must not wait for the permission dialog.
+  unawaited(_requestAndroidPermission());
+}
+
+Future<void> _requestAndroidPermission() async {
+  try {
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission();
+  } catch (e) {
+    debugPrint('Notification permission request failed: $e');
+  }
 }
 
 @pragma('vm:entry-point')
@@ -86,6 +119,18 @@ Future<void> showTimerNotification({
   final m = (elapsed.inMinutes % 60).toString().padLeft(2, '0');
   final s = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
 
+  const android = AndroidNotificationDetails(
+    _channelId,
+    'Laufender Timer',
+    channelDescription: 'Zeigt die aktuell laufende Tätigkeit an',
+    importance: Importance.low,
+    priority: Priority.low,
+    ongoing: true,
+    autoCancel: false,
+    onlyAlertOnce: true,
+    showWhen: false,
+  );
+
   const ios = DarwinNotificationDetails(
     categoryIdentifier: _channelId,
     presentAlert: true,
@@ -94,14 +139,22 @@ Future<void> showTimerNotification({
     interruptionLevel: InterruptionLevel.passive,
   );
 
-  await _plugin.show(
-    id: _notificationId,
-    title: categoryName,
-    body: '$h:$m:$s',
-    notificationDetails: const NotificationDetails(iOS: ios),
-  );
+  try {
+    await _plugin.show(
+      id: _notificationId,
+      title: categoryName,
+      body: '$h:$m:$s',
+      notificationDetails: const NotificationDetails(android: android, iOS: ios),
+    );
+  } catch (e) {
+    debugPrint('Showing timer notification failed: $e');
+  }
 }
 
 Future<void> dismissTimerNotification() async {
-  await _plugin.cancel(id: _notificationId);
+  try {
+    await _plugin.cancel(id: _notificationId);
+  } catch (e) {
+    debugPrint('Dismissing timer notification failed: $e');
+  }
 }
